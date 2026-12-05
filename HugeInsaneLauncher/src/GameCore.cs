@@ -16,6 +16,18 @@ namespace HugeLauncher
 
         public class VersionEntry { public string Id, Type, Url, ReleaseTime; }
 
+        // 文件已存在且大小对得上 → 视为不需要下载（原版安装提速的关键）
+        static bool Present(string dest, long size)
+        {
+            try
+            {
+                var fi = new FileInfo(dest);
+                if (!fi.Exists || fi.Length <= 0) return false;
+                return size <= 0 || fi.Length == size;
+            }
+            catch { return false; }
+        }
+
         // ---------- BMCLAPI 镜像（国内提速，官方源兜底；两端点均实测支持 Range 206） ----------
 
         static string Swap(string url, string from, string to)
@@ -336,6 +348,7 @@ namespace HugeLauncher
                 vjsonText = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(vj);
             }
             File.WriteAllText(vjsonPath, vjsonText, new UTF8Encoding(false));
+            NetStats.Begin();   // 新一次安装：清掉上次的取消标志
             var v = Json.Parse(File.ReadAllText(vjsonPath, Encoding.UTF8));
             report(StepEvent.Done(0, true, null));
 
@@ -347,13 +360,13 @@ namespace HugeLauncher
             var clientTask = new DownloadTask(Json.Str(client, "url"), Path.Combine(vdir, id + ".jar"),
                 Json.Str(client, "sha1"), Json.Long(client, "size"));
             clientTask.Mirror = BmclOf(clientTask.Url);   // 大文件：官方分块提速，BMCLAPI 兜底
-            tasks.Add(clientTask);
+            if (!Present(clientTask.Dest, clientTask.Size)) tasks.Add(clientTask);   // 已有就跳过，别白占队列
             foreach (var o in Json.Arr(v["libraries"]))
             {
                 var lib = Json.Obj(o);
                 if (!RuleAllowed(lib)) continue;
                 var t = LibToTask(lib);
-                if (t != null && !string.IsNullOrEmpty(t.Url)) tasks.Add(t);
+                if (t != null && !string.IsNullOrEmpty(t.Url) && !Present(t.Dest, t.Size)) tasks.Add(t);
             }
             BigFirst(tasks);   // 大文件先拉，防止拖尾
 
@@ -370,8 +383,10 @@ namespace HugeLauncher
                 var meta = Json.Obj(kv.Value);
                 string hash = Json.Str(meta, "hash");
                 string sub = hash.Substring(0, 2);
-                var at = new DownloadTask(AssetBase + sub + "/" + hash,
-                    Path.Combine(Paths.AssetsDir, "objects", sub, hash), null, Json.Long(meta, "size"));
+                long asize = Json.Long(meta, "size");
+                string adest = Path.Combine(Paths.AssetsDir, "objects", sub, hash);
+                if (Present(adest, asize)) continue;   // 本地已有同 hash 对象：直接跳过（这是原版安装提速的关键）
+                var at = new DownloadTask(AssetBase + sub + "/" + hash, adest, null, asize);
                 PreferMirror(at);   // 资产全是小文件：BMCLAPI 主源，官方兜底
                 atasks.Add(at);
             }

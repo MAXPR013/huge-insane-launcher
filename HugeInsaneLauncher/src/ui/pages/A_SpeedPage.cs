@@ -14,7 +14,8 @@ namespace HugeLauncher.Ui.Pages
 {
     class PageDownloadSpeed : PageBase
     {
-        TextBlock _tbProgress, _tbSpeed, _tbRemaining;
+        TextBlock _tbProgress, _tbSpeed, _tbDisk, _tbRemaining, _tbEta;
+        SpeedChart _chart;
         StackPanel _taskPanel;
         DispatcherTimer _timer;
         bool _active;
@@ -28,7 +29,7 @@ namespace HugeLauncher.Ui.Pages
 
             // ---------- 左栏总览卡 ----------
             var leftCard = new Border();
-            leftCard.Width = 220;
+            leftCard.Width = 300;
             leftCard.Margin = new Thickness(16, 16, 8, 16);
             leftCard.Background = Palette.B(Palette.Panel);
             leftCard.CornerRadius = new CornerRadius(8);
@@ -40,13 +41,21 @@ namespace HugeLauncher.Ui.Pages
             _tbProgress = MakeValue("100 %", 28);
             left.Children.Add(_tbProgress);
             left.Children.Add(MakeSeparator());
-            left.Children.Add(MakeLabel("下载速度"));
+            left.Children.Add(MakeLabel("网络速度"));
             _tbSpeed = MakeValue("0.0 MB/s", 20);
             left.Children.Add(_tbSpeed);
+            left.Children.Add(MakeLabel("磁盘速度"));
+            _tbDisk = MakeValue("0.0 MB/s", 16);
+            left.Children.Add(_tbDisk);
+            _chart = new SpeedChart();
+            left.Children.Add(_chart);
             left.Children.Add(MakeSeparator());
             left.Children.Add(MakeLabel("剩余文件"));
             _tbRemaining = MakeValue("0", 20);
             left.Children.Add(_tbRemaining);
+            left.Children.Add(MakeLabel("预计剩余"));
+            _tbEta = MakeValue("--", 16);
+            left.Children.Add(_tbEta);
             left.Children.Add(MakeSeparator());
 
             var btnClear = new FlatButton("清空已完成");
@@ -136,6 +145,17 @@ namespace HugeLauncher.Ui.Pages
             }));
         }
 
+        string EtaText()
+        {
+            long rb = TaskCenter.RemainingBytes();
+            if (rb <= 0) return "0 秒";
+            double s = TaskCenter.EtaSeconds(rb);
+            if (s < 0) return "--";
+            if (s < 60) return ((int)s) + " 秒";
+            if (s < 3600) return ((int)(s / 60)) + " 分 " + ((int)(s % 60)) + " 秒";
+            return ((int)(s / 3600)) + " 时 " + ((int)((s % 3600) / 60)) + " 分";
+        }
+
         // ---------- 刷新 ----------
 
         void Refresh()
@@ -144,8 +164,13 @@ namespace HugeLauncher.Ui.Pages
             int remaining;
             TaskCenter.Overall(out p, out mbps, out remaining);
             _tbProgress.Text = ((int)Math.Floor(p * 100)) + " %";
-            _tbSpeed.Text = mbps.ToString("F1") + " MB/s";
+            double net = TaskCenter.NetSpeed;
+            _tbSpeed.Text = net.ToString("F1") + " MB/s";
+            _tbDisk.Text = TaskCenter.DiskSpeed.ToString("F1") + " MB/s";
             _tbRemaining.Text = remaining.ToString();
+            _chart.Push(net);
+            string eta = EtaText();
+            _tbEta.Text = eta;
 
             var snapshot = new List<DownloadTaskItem>();
             lock (TaskCenter.Tasks) snapshot.AddRange(TaskCenter.Tasks);
@@ -209,6 +234,7 @@ namespace HugeLauncher.Ui.Pages
             head.Cursor = Cursors.Hand;
             head.ColumnDefinitions.Add(UiHelpers.StarCol());
             head.ColumnDefinitions.Add(UiHelpers.AutoCol());
+            head.ColumnDefinitions.Add(UiHelpers.AutoCol());
             var tbName = new TextBlock();
             tbName.Text = name;
             tbName.FontSize = 13;
@@ -225,6 +251,32 @@ namespace HugeLauncher.Ui.Pages
             else { tbState.Text = ((int)Math.Floor(progress * 100)) + " %"; tbState.Foreground = ThemeManager.Accent; }
             Grid.SetColumn(tbState, 1);
             head.Children.Add(tbState);
+            // 取消按钮（未完成的任务才有）
+            if (!finished)
+            {
+                var cancel = new Border();
+                cancel.Width = 22;
+                cancel.Height = 22;
+                cancel.CornerRadius = new CornerRadius(11);
+                cancel.Margin = new Thickness(8, 0, 0, 0);
+                cancel.Background = Palette.B(Palette.Dark);
+                cancel.Cursor = Cursors.Hand;
+                cancel.VerticalAlignment = VerticalAlignment.Center;
+                var x = new TextBlock();
+                x.Text = "✕";
+                x.FontSize = 11;
+                x.HorizontalAlignment = HorizontalAlignment.Center;
+                x.VerticalAlignment = VerticalAlignment.Center;
+                x.Foreground = Palette.B(Palette.Dim);
+                cancel.Child = x;
+                cancel.MouseLeftButtonUp += delegate(object s2, MouseButtonEventArgs args)
+                {
+                    args.Handled = true;   // 别触发卡片展开/收起
+                    TaskCenter.RequestCancel(item);
+                };
+                Grid.SetColumn(cancel, 2);
+                head.Children.Add(cancel);
+            }
             sp.Children.Add(head);
 
             // 总进度条

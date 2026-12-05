@@ -19,7 +19,7 @@ namespace HugeLauncher.Ui
     {
         const string BrandName = "Huge Insane Launcher";
         // 版本号规则：年份.月份.该月第几个版本（当月首个省略末项，第二个为 1）
-        public const string Version = "26.12.3";
+        public const string Version = "26.12.4";
         public const string Channel = "Release";   // 渠道徽章：Alpha/Beta/Release
 
         Config cfg;
@@ -2754,25 +2754,68 @@ namespace HugeLauncher.Ui
                 delegate(bool agree)
                 {
                     if (!agree) return;
-                    ShowToast("正在下载新版本 " + newVer + " ...");
                     UpdateReport.WritePending(Version, newVer, notes);
-                    Updater.DownloadAndSwapAsync(null,
+                    var upd = new UpdateProgressWindow(newVer);
+                    try { upd.Show(); } catch { }
+                    upd.SetStep("连接官网…", 0.02);
+                    Updater.DownloadAndSwapAsync(newVer,
+                        delegate(long cur, long total)
+                        {
+                            Dispatcher.BeginInvoke(new Action(delegate
+                            {
+                                upd.SetStep("下载新版本 " + newVer + " …", total > 0 ? (double)cur / total : 0);
+                                upd.SetBytes(cur, total);
+                            }));
+                        },
                         delegate(string err)
                         {
-                            Dispatcher.BeginInvoke(new Action(delegate { ShowToast("更新失败：" + err); }));
+                            Dispatcher.BeginInvoke(new Action(delegate { upd.Fail(err); }));
                         },
                         delegate
                         {
+                            Dispatcher.BeginInvoke(new Action(delegate { upd.Done(); }));
                             // bat 启动前的同步收尾（后台线程；存盘平时就在做，这里保服务器/隧道优雅收线）
                             try { ServerManager.StopAll(); } catch { }
                             try { TunnelManager.StopAll(); } catch { }
                             try { cfg.Save(); } catch { }
+                            System.Threading.Thread.Sleep(600);   // 让"正在重启"露一下脸
                         });
                 });
         }
 
+        bool forceExit;
+
+        void InitTray()
+        {
+            TrayIcon.Init(
+                delegate { Show(); WindowState = WindowState.Normal; Activate(); },
+                delegate { forceExit = true; Close(); });
+            TaskCenter.Changed += delegate
+            {
+                if (forceExit || IsVisible) return;
+                if (TaskCenter.AnyActive()) return;
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (forceExit) return;
+                    forceExit = true;
+                    Close();
+                }));
+            };
+        }
+
         void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            // 还有下载任务：不退出，缩到托盘，队列跑完自己退
+            if (!forceExit && TaskCenter.AnyActive())
+            {
+                e.Cancel = true;
+                Hide();
+                InitTray();
+                TrayIcon.Balloon("下载还在继续", "关掉窗口不会中断下载，队列跑完会自动退出");
+                return;
+            }
+            forceExit = true;
+            TrayIcon.Hide();
             cfg.Username = userCombo.Text.Trim();
             cfg.Save();
             AccountStore.Save();

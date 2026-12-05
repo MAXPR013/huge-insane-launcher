@@ -494,6 +494,14 @@ namespace HugeLauncher
 
     // ---------- 网络 ----------
 
+    // 全局网络/磁盘速度统计 + 取消标志（下载池、任务中心共享）
+    static class NetStats
+    {
+        public static long NetBytes, DiskBytes;
+        public static volatile bool Cancel;
+        public static void Begin() { Cancel = false; Interlocked.Exchange(ref NetBytes, 0); Interlocked.Exchange(ref DiskBytes, 0); }
+    }
+
     class DownloadTask
     {
         public string Url, Dest, Sha1;
@@ -556,8 +564,10 @@ namespace HugeLauncher
         static HttpWebRequest NewRequest(string url)
         {
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.Timeout = 120000;
+            req.Timeout = 30000;            // 30 秒无响应直接判失败，避免"最后几个文件卡死"
+            req.ReadWriteTimeout = 30000;
             req.UserAgent = "HugeInsaneLauncher/3.0";
+            req.KeepAlive = true;
             return req;
         }
 
@@ -572,6 +582,7 @@ namespace HugeLauncher
         // 返回本次实际下载字节数（已存在跳过返?0，失败返?-1。
         public static long DownloadFile(DownloadTask t, Action<long> bytesCallback)
         {
+            if (NetStats.Cancel) return -1;
             if (Verify(t.Dest, t.Sha1, t.Size)) { ResumeClear(t); return 0; }
             Directory.CreateDirectory(Path.GetDirectoryName(t.Dest));
             long r;
@@ -680,6 +691,7 @@ namespace HugeLauncher
                         int n;
                         while ((n = rs.Read(buf, 0, buf.Length)) > 0)
                         {
+                            if (NetStats.Cancel) { bytes = -1; break; }
                             fs.Write(buf, 0, n);
                             sha.TransformBlock(buf, 0, n, null, 0); // 流式喂给 SHA1
                             bytes += n;
@@ -688,6 +700,7 @@ namespace HugeLauncher
                         sha.TransformFinalBlock(buf, 0, 0);
                         hash = BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
                     }
+                    if (NetStats.Cancel) return -1;
                     bool ok = bytes > 0
                         && (t.Size <= 0 || bytes == t.Size)
                         && (string.IsNullOrEmpty(t.Sha1) || hash == t.Sha1);
@@ -768,6 +781,7 @@ namespace HugeLauncher
                             int n;
                             while (received < len && (n = rs.Read(buf, 0, buf.Length)) > 0)
                             {
+                                if (NetStats.Cancel) break;
                                 // 钳位：服务器多吐也不许越过分块边。
         int w = (int)Math.Min((long)n, len - received);
                                 fs.Write(buf, 0, w);
@@ -824,7 +838,7 @@ namespace HugeLauncher
             while (true)
             {
                 int cur = dynLimit;
-                int next = Math.Max(4, cur / 2);
+                int next = Math.Max(16, cur / 2);   // 地板 16：失败再多也不许并发塌到个位数
                 if (Interlocked.CompareExchange(ref dynLimit, next, cur) == cur) return;
             }
         }
@@ -863,6 +877,7 @@ namespace HugeLauncher
             {
                 // 活跃下载数达到动态上限时，等 100ms 再取任务（int 读本身原子，直接读即可）
                 while (active >= dynLimit) Thread.Sleep(100);
+                if (NetStats.Cancel) return;
                 DownloadTask t;
                 lock (queue)
                 {
@@ -873,7 +888,8 @@ namespace HugeLauncher
                 long r;
                 try
                 {
-                    r = Net.DownloadFile(t, delegate(long n) { Interlocked.Add(ref bytesTotal, n); });
+                    if (NetStats.Cancel) return;
+                    r = Net.DownloadFile(t, delegate(long n) { Interlocked.Add(ref bytesTotal, n); Interlocked.Add(ref NetStats.NetBytes, n); });
                 }
                 catch (Exception ex)
                 {
@@ -884,9 +900,17 @@ namespace HugeLauncher
                 }
                 finally { Interlocked.Decrement(ref active); }
                 if (r < 0) lock (failures) failures.Add(t.Url);
-                else OnFileSuccess();
+                else
+                {
+                    OnFileSuccess();
+                    // 磁盘写入统计：按落盘文件大小累加（用于"磁盘速度"）
+                    long sz = 0;
+                    try { sz = new FileInfo(t.Dest).Length; } catch { }
+                    if (sz <= 0) sz = t.Size;
+                    Interlocked.Add(ref NetStats.DiskBytes, sz);
+                }
                 int d = Interlocked.Increment(ref done);
-                if (progress != null && (d % 10 == 0 || d == total))
+                if (progress != null)   // 每个文件都上报：剩余文件数不再 10 个 10 个跳
                 {
                     double sec = watch.Elapsed.TotalSeconds;
                     if (sec > 0.5) lastMb = bytesTotal / 1048576.0 / sec;

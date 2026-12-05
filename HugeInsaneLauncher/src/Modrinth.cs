@@ -253,6 +253,51 @@ namespace HugeLauncher
         public static readonly List<string> FailedDeps = new List<string>();
         static object DepSync = new object();
 
+        // 已装过的工程（project_id）登记：同一前置已经装过就不再重复下载
+        static readonly HashSet<string> InstalledProjects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static bool installedLoaded;
+        static readonly object InstalledSync = new object();
+
+        static string InstalledFile { get { return Path.Combine(Paths.StateDir, "installed-mods.txt"); } }
+
+        static void LoadInstalled()
+        {
+            lock (InstalledSync)
+            {
+                if (installedLoaded) return;
+                installedLoaded = true;
+                try
+                {
+                    Directory.CreateDirectory(Paths.StateDir);
+                    if (File.Exists(InstalledFile))
+                        foreach (string line in File.ReadAllLines(InstalledFile))
+                        {
+                            int bar = line.IndexOf('|');
+                            string id = bar > 0 ? line.Substring(0, bar) : line;
+                            if (!string.IsNullOrEmpty(id)) InstalledProjects.Add(id.Trim());
+                        }
+                }
+                catch { }
+            }
+        }
+
+        static bool AlreadyInstalled(string projectId)
+        {
+            if (string.IsNullOrEmpty(projectId)) return false;
+            LoadInstalled();
+            lock (InstalledSync) return InstalledProjects.Contains(projectId);
+        }
+
+        static void NoteInstalled(string projectId, string name)
+        {
+            if (string.IsNullOrEmpty(projectId)) return;
+            LoadInstalled();
+            bool add;
+            lock (InstalledSync) add = InstalledProjects.Add(projectId);
+            if (!add) return;
+            try { File.AppendAllText(InstalledFile, projectId + "|" + (name ?? "") + "\r\n"); } catch { }
+        }
+
         // 安装 mod/资源包/光影。实例名 = 版本 id（modpack 单独处理）。
         // 返回安装的版本名称；无匹配抛 HglException("HIL 找不到可用的游戏版本")
         public static string InstallResource(string projectType, string projectId, string gameVersion, string loader,
@@ -279,6 +324,7 @@ namespace HugeLauncher
             if (Net.DownloadFile(new DownloadTask(MirrorFileUrl(mf.Url), dest, mf.Sha1, mf.Size), null) < 0)
                 throw new Exception("下载失败: " + mf.Filename);
 
+            if (projectType == "mod") NoteInstalled(projectId, Json.Str(v, "name"));
             // 依赖（仅 mod）
             if (projectType == "mod")
                 InstallDependencies(v, gameVersion, loader, instanceName, log, 0);
@@ -297,6 +343,7 @@ namespace HugeLauncher
                 if (Json.Str(d, "dependency_type") != "required") continue;
                 string depProject = Json.Str(d, "project_id");
                 if (string.IsNullOrEmpty(depProject)) continue;
+                if (AlreadyInstalled(depProject)) { log("前置已存在，跳过: " + depProject); continue; }
                 try
                 {
                     log("安装依赖: " + depProject);

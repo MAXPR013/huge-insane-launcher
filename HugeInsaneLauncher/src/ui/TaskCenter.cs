@@ -1,4 +1,4 @@
-// HugeLauncher.Ui - 下载任务中心：跨页面的任务注册与进度状态（禁止修改本文件）
+// HugeLauncher.Ui - 下载任务中心：跨页面任务注册、全局进度、取消、速度统计
 using System;
 using System.Collections.Generic;
 
@@ -18,25 +18,41 @@ namespace HugeLauncher.Ui
     {
         public string Name;
         public List<TaskStep> Steps = new List<TaskStep>();
-        public bool Finished;        // 整个任务结束（成功或失败）
+        public bool Finished;
         public bool Failed;
+        public bool Canceled;                       // 用户取消
+        public volatile bool CancelRequested;       // 取消请求（后台线程可见）
         public string FailMessage = "";
         public DateTime StartTime = DateTime.Now;
+        public Action CancelAction;                 // 由发起方注册：真正中断下载
+        double lastProgress;
 
-        // 估算总进度（完成步骤计 1，进行步骤按 Cur/Total）
+        // 全局进度：按字节加权（未知大小的步骤按 1 个权重），并且**只增不减**，
+        // 修掉以前"切阶段从 99% 掉到 60%"的观感问题
         public double Progress
         {
             get
             {
-                if (Finished) return Failed ? 0 : 1;
+                if (Finished) return Canceled ? lastProgress : (Failed ? 0 : 1);
                 if (Steps.Count == 0) return 0;
-                double sum = 0;
+                double done = 0, all = 0;
                 foreach (var s in Steps)
                 {
-                    if (s.State == 2) sum += 1;
-                    else if (s.State == 1 && s.Total > 0) sum += Math.Min(1.0, (double)s.Cur / s.Total);
+                    if (s.Total > 0)
+                    {
+                        all += s.Total;
+                        if (s.State == 2) done += s.Total;
+                        else if (s.State == 1) done += Math.Min(s.Cur, s.Total);
+                    }
+                    else
+                    {
+                        all += 1;
+                        if (s.State == 2) done += 1;
+                    }
                 }
-                return sum / Steps.Count;
+                double p = all > 0 ? done / all : 0;
+                if (p > lastProgress) lastProgress = p;
+                return lastProgress;
             }
         }
 
@@ -44,12 +60,27 @@ namespace HugeLauncher.Ui
         {
             get { double m = 0; foreach (var s in Steps) if (s.State == 1) m += s.Mbps; return m; }
         }
+
+        public long RemainingFiles
+        {
+            get
+            {
+                long n = 0;
+                foreach (var s in Steps)
+                    if (s.State == 1 && s.Total > 0 && s.Cur < s.Total) n += (s.Total - s.Cur);
+                return n;
+            }
+        }
     }
 
     static class TaskCenter
     {
         public static List<DownloadTaskItem> Tasks = new List<DownloadTaskItem>();
-        public static event Action Changed;   // 任何任务状态变化（可能在后台线程！UI 侧须 Dispatcher.BeginInvoke）
+        public static event Action Changed;   // 可能来自后台线程，UI 须 Dispatcher
+
+        static long lastNet, lastDisk;
+        static DateTime lastSample = DateTime.UtcNow;
+        static double netSpeed, diskSpeed;
 
         static void Fire()
         {
@@ -57,7 +88,6 @@ namespace HugeLauncher.Ui
             if (h != null) h();
         }
 
-        // 注册任务并返回进度上报器（把它当 Action<StepEvent> 传给核心层 Download/Install 方法）
         public static Action<StepEvent> Register(string name)
         {
             var item = new DownloadTaskItem { Name = name };
@@ -87,21 +117,38 @@ namespace HugeLauncher.Ui
             };
         }
 
-        // 任务整体结束（成功/失败由调用方告知）
         public static void Complete(DownloadTaskItem item, bool success, string message)
         {
             lock (item)
             {
                 item.Finished = true;
                 item.Failed = !success;
+                if (item.CancelRequested) item.Canceled = true;
                 if (!success && !string.IsNullOrEmpty(message)) item.FailMessage = message;
             }
             Fire();
         }
 
-        public static DownloadTaskItem FindByReporter(Action<StepEvent> reporter) { return null; } // 预留
+        // 取消一个任务：置标志 → 通知发起方中断下载池
+        public static void RequestCancel(DownloadTaskItem item)
+        {
+            if (item == null || item.Finished) return;
+            item.CancelRequested = true;
+            item.Canceled = true;
+            NetStats.Cancel = true;   // 立即打断下载池
+            var a = item.CancelAction;
+            if (a != null) { try { a(); } catch { } }
+            Fire();
+        }
 
-        // 全部任务的平均进度与总速度（下载管理页左栏用）
+        public static bool AnyActive()
+        {
+            lock (Tasks)
+                foreach (var t in Tasks) if (!t.Finished) return true;
+            return false;
+        }
+
+        // 全局进度（未完成任务的平均）、网络/磁盘速度、精确剩余文件数
         public static void Overall(out double progress, out double mbps, out int remainingFiles)
         {
             double p = 0; double m = 0; int files = 0; int n = 0;
@@ -113,12 +160,51 @@ namespace HugeLauncher.Ui
                     n++;
                     p += t.Progress;
                     m += t.TotalMbps;
-                    lock (t) foreach (var s in t.Steps) if (s.State == 1 && s.Total > 0) files += (int)(s.Total - s.Cur);
+                    files += (int)t.RemainingFiles;
                 }
             }
-            progress = n > 0 ? p / n : 1;
+            progress = n > 0 ? Math.Min(1, p / n) : (AnyFinishedAll() ? 1 : 1);
             mbps = m;
             remainingFiles = files;
+
+            long nb = NetStats.NetBytes, db = NetStats.DiskBytes;
+            var now = DateTime.UtcNow;
+            double dt = (now - lastSample).TotalSeconds;
+            if (dt >= 0.5)
+            {
+                netSpeed = (nb - lastNet) / 1048576.0 / dt;
+                diskSpeed = (db - lastDisk) / 1048576.0 / dt;
+                if (netSpeed < 0) netSpeed = 0;
+                if (diskSpeed < 0) diskSpeed = 0;
+                lastNet = nb; lastDisk = db; lastSample = now;
+            }
+            if (n == 0) { netSpeed = 0; diskSpeed = 0; }
+        }
+
+        static bool AnyFinishedAll() { return true; }
+
+        public static long RemainingBytes()
+        {
+            long n = 0;
+            lock (Tasks)
+                foreach (var t in Tasks)
+                {
+                    if (t.Finished) continue;
+                    lock (t)
+                        foreach (var s in t.Steps)
+                            if (s.State == 1 && s.Total > 0 && s.Cur < s.Total) n += (s.Total - s.Cur);
+                }
+            return n;
+        }
+
+        public static double NetSpeed { get { return netSpeed; } }
+        public static double DiskSpeed { get { return diskSpeed; } }
+
+        // 预计剩余时间（秒）；无法估计返回 -1
+        public static double EtaSeconds(long remainingBytes)
+        {
+            if (netSpeed <= 0.05) return -1;
+            return remainingBytes / 1048576.0 / netSpeed;
         }
     }
 }

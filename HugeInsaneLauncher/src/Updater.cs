@@ -1,4 +1,4 @@
-// HugeLauncher - 自动更新：官网版本号比对 → 气泡确认 → 下载 → bat 接力自替换重启
+// HugeLauncher - 自动更新：官网版本号比对 → 下载 → bat 接力自替换重开
 // 官网（Cloudflare Pages）是唯一的版本事实源：version.txt 一行版本号 + HugeInsaneLauncher.exe 本体
 using System;
 using System.Diagnostics;
@@ -14,7 +14,6 @@ namespace HugeLauncher
         const string VersionUrl = "https://hugeinsane.pages.dev/version.txt";
         const string ExeUrl = "https://hugeinsane.pages.dev/HugeInsaneLauncher.exe";
 
-        // MainWindow 注册：发现新版时弹气泡确认（参数 = 新版本号）；此处回调已在 UI 线程
         public static Action<string> NewVersionHandler;
 
         public static void NotifyNewVersion(string newVer)
@@ -23,7 +22,6 @@ namespace HugeLauncher
             if (h != null) h(newVer);
         }
 
-        // 后台拉 version.txt 比对；三个回调都在后台线程，UI 请自行 Dispatcher
         public static void CheckAsync(string currentVer, Action<string> onNew, Action onLatest, Action<string> onFail)
         {
             var th = new Thread(new ThreadStart(delegate
@@ -31,7 +29,6 @@ namespace HugeLauncher
                 try
                 {
                     string txt = Net.GetString(VersionUrl + "?t=" + DateTime.Now.Ticks).Trim();
-                    // 只取第一行，防部署方尾部杂讯
                     int nl = txt.IndexOfAny(new char[] { '\r', '\n' });
                     if (nl >= 0) txt = txt.Substring(0, nl).Trim();
                     if (txt.Length == 0)
@@ -51,7 +48,6 @@ namespace HugeLauncher
             th.Start();
         }
 
-        // 版本号比对：remote 比 current 新（按 . 拆数值逐段比，缺段按 0；非数字段截断）
         public static bool IsNewer(string remote, string current)
         {
             var r = (remote ?? "").Split('.');
@@ -73,9 +69,9 @@ namespace HugeLauncher
             return n;
         }
 
-        // 下载新版 exe 到 update 目录 → 写接力 bat（等本进程退出 → 覆盖自身 → 启动新版 → 自删）→ 退出
-        // bytesDown：下载字节进度（可为 null）；onFail/onReady 在后台线程
-        public static void DownloadAndSwapAsync(Action<long> bytesDown, Action<string> onFail, Action onReady)
+        // 下载新版 → 写 bat：等本进程退出 → 改成带版本号的新文件名 → 删旧文件 → 启动新文件
+        // newVer 为空时退回"覆盖原路径"的旧行为；目录不可写时 bat 会自动走 fallback。
+        public static void DownloadAndSwapAsync(string newVer, Action<long, long> onProgress, Action<string> onFail, Action onReady)
         {
             var th = new Thread(new ThreadStart(delegate
             {
@@ -86,24 +82,53 @@ namespace HugeLauncher
                     Directory.CreateDirectory(updDir);
                     string newExe = Path.Combine(updDir, "HugeInsaneLauncher.new.exe");
                     try { if (File.Exists(newExe)) File.Delete(newExe); } catch { }
-                    long r = Net.DownloadFile(new DownloadTask(ExeUrl + "?t=" + DateTime.Now.Ticks, newExe, null, 0), bytesDown);
-                    if (r < 0 || !File.Exists(newExe) || new FileInfo(newExe).Length == 0)
+
+                    var task = new DownloadTask(ExeUrl + "?t=" + DateTime.Now.Ticks, newExe, null, 0);
+                    long received = 0;
+                    long r = Net.DownloadFile(task, delegate(long n)
                     {
-                        if (onFail != null) onFail("下载失败，请稍后再试");
+                        Interlocked.Add(ref received, n);
+                        if (onProgress != null) onProgress(Interlocked.Read(ref received), task.Size);
+                    });
+                    if (r < 0 || !File.Exists(newExe) || new FileInfo(newExe).Length < 2L * 1024 * 1024)
+                    {
+                        if (onFail != null) onFail("下载失败或文件不完整，请稍后重试");
                         return;
                     }
+
+                    string dir = Path.GetDirectoryName(exePath);
+                    string oldName = Path.GetFileName(exePath);
+                    string target = exePath;
+                    if (!string.IsNullOrEmpty(newVer))
+                    {
+                        string cand = Path.Combine(dir, "HugeInsaneLauncher-" + newVer + "-Release.exe");
+                        if (!string.Equals(cand, exePath, StringComparison.OrdinalIgnoreCase)) target = cand;
+                    }
+
                     int pid = Process.GetCurrentProcess().Id;
                     string bat = Path.Combine(updDir, "hil_update.bat");
-                    File.WriteAllText(bat,
-                        "@echo off\r\n" +
-                        ":wait\r\n" +
-                        "tasklist /FI \"PID eq " + pid + "\" | find \"" + pid + "\" >nul\r\n" +
-                        "if %errorlevel%==0 (timeout /t 1 /nobreak >nul & goto wait)\r\n" +
-                        "move /y \"" + newExe + "\" \"" + exePath + "\" >nul\r\n" +
-                        "start \"\" \"" + exePath + "\"\r\n" +
-                        "del \"%~f0\"\r\n",
-                        Encoding.ASCII);
-                    if (onReady != null) onReady();   // 同步清理完再放行 bat
+                    var sb = new StringBuilder();
+                    sb.AppendLine("@echo off");
+                    sb.AppendLine(":wait");
+                    sb.AppendLine("tasklist /FI \"PID eq " + pid + "\" | find \"" + pid + "\" >nul");
+                    sb.AppendLine("if %errorlevel%==0 (timeout /t 1 /nobreak >nul & goto wait)");
+                    if (!string.Equals(target, exePath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        sb.AppendLine("if exist \"" + target + "\" del /f /q \"" + target + "\" >nul 2>nul");
+                        sb.AppendLine("move /y \"" + newExe + "\" \"" + target + "\" >nul 2>nul");
+                        sb.AppendLine("if errorlevel 1 goto fallback");
+                        sb.AppendLine("del /f /q \"" + exePath + "\" >nul 2>nul");
+                        sb.AppendLine("start \"\" \"" + target + "\"");
+                        sb.AppendLine("goto cleanup");
+                        sb.AppendLine(":fallback");
+                    }
+                    sb.AppendLine("move /y \"" + newExe + "\" \"" + exePath + "\" >nul 2>nul");
+                    sb.AppendLine("start \"\" \"" + exePath + "\"");
+                    sb.AppendLine(":cleanup");
+                    sb.AppendLine("del /f /q \"%~f0\" >nul 2>nul");
+                    File.WriteAllText(bat, sb.ToString(), Encoding.Default);
+
+                    if (onReady != null) onReady();
                     var psi = new ProcessStartInfo("cmd.exe", "/c \"" + bat + "\"");
                     psi.CreateNoWindow = true;
                     psi.UseShellExecute = false;
