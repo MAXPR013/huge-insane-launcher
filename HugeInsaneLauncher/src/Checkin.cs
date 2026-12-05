@@ -15,7 +15,7 @@ namespace HugeLauncher
         {
             get
             {
-                if (path == null) path = Path.Combine(Paths.LauncherDir, "checkin.dat");
+                if (path == null) path = Path.Combine(Paths.StateDir, "checkin.dat");
                 return path;
             }
         }

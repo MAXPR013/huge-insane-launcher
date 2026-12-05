@@ -180,7 +180,7 @@ namespace HugeLauncher.Ui
         {
             try
             {
-                File.WriteAllText(Path.Combine(Paths.LauncherDir, "widget_err.log"), DebugDump());
+                File.WriteAllText(Path.Combine(Paths.StateDir, "widget_err.log"), DebugDump());
             }
             catch { }
         }
@@ -279,7 +279,7 @@ namespace HugeLauncher.Ui
                 body = null;
                 try
                 {
-                    File.AppendAllText(Path.Combine(Paths.LauncherDir, "widget_err.log"),
+                    File.AppendAllText(Path.Combine(Paths.StateDir, "widget_err.log"),
                         s.Def.Key + ": " + ex.GetType().Name + " " + ex.Message + "\n");
                 }
                 catch { }

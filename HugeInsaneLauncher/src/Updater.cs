@@ -82,7 +82,7 @@ namespace HugeLauncher
                 try
                 {
                     string exePath = Assembly.GetExecutingAssembly().Location;
-                    string updDir = Path.Combine(Paths.LauncherDir, "update");
+                    string updDir = Path.Combine(Paths.StateDir, "update");
                     Directory.CreateDirectory(updDir);
                     string newExe = Path.Combine(updDir, "HugeInsaneLauncher.new.exe");
                     try { if (File.Exists(newExe)) File.Delete(newExe); } catch { }

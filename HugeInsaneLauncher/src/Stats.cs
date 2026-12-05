@@ -16,7 +16,7 @@ namespace HugeLauncher
         {
             get
             {
-                if (filePath == null) filePath = Path.Combine(Paths.LauncherDir, "stats.dat");
+                if (filePath == null) filePath = Path.Combine(Paths.StateDir, "stats.dat");
                 return filePath;
             }
         }

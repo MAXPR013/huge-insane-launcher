@@ -22,6 +22,8 @@ namespace HugeLauncher.Ui
         // 后台线程调用。失败/壁纸太素 → null（调用方用主题色衍生兜底）
         public static List<Color> Extract()
         {
+            // 低 I/O 模式（U 盘）：读壁纸 + 解码 + 取色是一串随机读，直接跳过
+            if (Paths.LowIo) return new List<Color>();
             string stage = "入口";
             try
             {

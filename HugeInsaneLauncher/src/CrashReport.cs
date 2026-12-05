@@ -15,7 +15,7 @@ namespace HugeLauncher
         static bool inited;
         static string curFile;
 
-        public static string LogDir { get { return Path.Combine(Paths.LauncherDir, "logs"); } }
+        public static string LogDir { get { return Paths.LogDir; } }
         public static string CurrentFile { get { Init(); return curFile; } }
 
         // 滚动：hil.4 删，3→4，2→3，1→2，hil.log→hil.1.log（幂等）
@@ -61,6 +61,8 @@ namespace HugeLauncher
         {
             Write("====== Huge Insane Launcher 启动 ======");
             Write(CrashReport.EnvironmentInfo());
+            Write("运行盘: 可移动=" + Paths.Removable + " 低IO模式=" + Paths.LowIo +
+                  " 状态目录=" + Paths.StateDir);
         }
     }
 

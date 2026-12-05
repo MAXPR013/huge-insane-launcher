@@ -25,7 +25,7 @@ namespace HugeLauncher
 
         static string CachePath
         {
-            get { return Path.Combine(Paths.LauncherDir, "cache", "changelog.json"); }
+            get { return Path.Combine(Paths.CacheDir, "changelog.json"); }
         }
 
         public static List<Entry> All()

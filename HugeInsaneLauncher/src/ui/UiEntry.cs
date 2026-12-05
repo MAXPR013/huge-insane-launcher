@@ -13,6 +13,9 @@ namespace HugeLauncher.Ui
 
             // 启动屏要在 Application 之后、主窗之前出现：先给用户反馈，再干重活
             Splash.Begin();
+            Warmup.CheckLastHang(HilLog.Write);
+            Splash.Step("正在预热资源…", 6);
+            Warmup.Run(HilLog.Write);
             Splash.Step("正在读取配置…", 8);
 
             var app = new System.Windows.Application();

@@ -34,7 +34,7 @@ namespace HugeLauncher
                 char c = k[i];
                 sb.Append(char.IsLetterOrDigit(c) ? c : '_');
             }
-            return Path.Combine(Paths.LauncherDir, "cache", "skins", sb.ToString() + ".png");
+            return Path.Combine(Paths.CacheDir, "skins", sb.ToString() + ".png");
         }
 
         // 立即可用的皮肤：内存 → 磁盘缓存 → 默认；同时视情况起后台下载

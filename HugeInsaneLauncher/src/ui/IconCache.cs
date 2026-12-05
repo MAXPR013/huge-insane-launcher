@@ -21,7 +21,7 @@ namespace HugeLauncher.Ui
                 && !name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)
                 && !name.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
                 name += ".png";
-            return Path.Combine(Paths.LauncherDir, "cache", "icons",
+            return Path.Combine(Paths.CacheDir, "icons",
                 Math.Abs(url.GetHashCode()).ToString("x") + "_" + name);
         }
 

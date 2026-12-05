@@ -116,7 +116,7 @@ namespace HugeLauncher
             if (Environment.GetEnvironmentVariable("HIL_ICON_DEBUG") != "1") return;
             try
             {
-                File.AppendAllText(Path.Combine(Paths.LauncherDir, "blockicon.log"), s + "\n");
+                File.AppendAllText(Path.Combine(Paths.StateDir, "blockicon.log"), s + "\n");
             }
             catch { }
         }

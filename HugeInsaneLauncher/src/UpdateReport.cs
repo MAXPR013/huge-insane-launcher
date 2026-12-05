@@ -11,7 +11,7 @@ namespace HugeLauncher
     {
         public static string PendingPath
         {
-            get { return Path.Combine(Paths.LauncherDir, "update", "pending-report.json"); }
+            get { return Path.Combine(Paths.StateDir, "update", "pending-report.json"); }
         }
 
         // 更新器调用：把“从哪来、到哪去、改了什么”写下来，供新版本启动后展示

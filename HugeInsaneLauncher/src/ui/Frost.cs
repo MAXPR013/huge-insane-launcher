@@ -170,6 +170,7 @@ namespace HugeLauncher.Ui
 
         static BitmapSource LoadWallpaper()
         {
+            if (Paths.LowIo) return null;   // 低 I/O 模式：不读壁纸文件
             string path = null;
             try
             {

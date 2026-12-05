@@ -151,7 +151,7 @@ namespace HugeLauncher
         {
             get
             {
-                if (storePath == null) storePath = Path.Combine(Paths.LauncherDir, "ideas.dat");
+                if (storePath == null) storePath = Path.Combine(Paths.StateDir, "ideas.dat");
                 return storePath;
             }
         }

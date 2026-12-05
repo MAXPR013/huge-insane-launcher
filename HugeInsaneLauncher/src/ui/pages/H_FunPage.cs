@@ -68,7 +68,7 @@ namespace HugeLauncher.Ui.Pages
             Children.Add(head);
 
             // 小部件盘（可滚动：行数按「所有部件都拉到最高、排成一列」预留）
-            dash = new Dashboard(Path.Combine(Paths.LauncherDir, "fun.dat"));
+            dash = new Dashboard(Path.Combine(Paths.StateDir, "fun.dat"));
             RegisterWidgets();
             dash.DefaultSetup = delegate
             {

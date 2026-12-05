@@ -142,7 +142,7 @@ namespace HugeLauncher
             var tErr = p.StandardError.ReadToEndAsync();
             p.WaitForExit();
             outLog = tOut.Result + tErr.Result;
-            File.WriteAllText(Path.Combine(Paths.LauncherDir, "installer.log"), outLog, new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(Paths.StateDir, "installer.log"), outLog, new UTF8Encoding(false));
             try { File.Delete(jar); } catch { }
             if (p.ExitCode != 0)
             {

@@ -34,7 +34,7 @@ namespace HugeLauncher
 
         static string CacheDir
         {
-            get { return Path.Combine(Paths.LauncherDir, "cache", "content"); }
+            get { return Path.Combine(Paths.CacheDir, "content"); }
         }
 
         static string CachePath(string name) { return Path.Combine(CacheDir, name + ".json"); }

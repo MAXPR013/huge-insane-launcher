@@ -19,6 +19,13 @@ namespace HugeLauncher
         public static string LauncherDir;
         public static string ConfigFile;
         public static string CliLogFile;
+        // 本地状态目录：日志/缓存/临时状态一律写这里，不写启动器所在的 U 盘。
+        // U 盘随机小写极慢，交互时写日志会把卷拖到超时（真实卡死事故）。
+        public static string StateDir;
+        public static string CacheDir;
+        public static string LogDir;
+        public static bool Removable;   // 启动器是否跑在可移动盘上
+        public static bool LowIo;       // 低 I/O 模式：少读少写、关掉重渲染
 
         static Paths()
         {
@@ -27,6 +34,18 @@ namespace HugeLauncher
             LauncherDir = Path.Combine(Root, "HugeInsaneLauncher");
             ConfigFile = Path.Combine(LauncherDir, "config.ini");
             CliLogFile = Path.Combine(LauncherDir, "cli.log");
+            StateDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HugeInsaneLauncher");
+            CacheDir = Path.Combine(StateDir, "cache");
+            LogDir = Path.Combine(StateDir, "logs");
+            try
+            {
+                var di = new DriveInfo(Path.GetPathRoot(Root));
+                Removable = di.DriveType == DriveType.Removable;
+            }
+            catch { Removable = false; }
+            string lowIoEnv = Environment.GetEnvironmentVariable("HIL_LOW_IO");
+            LowIo = lowIoEnv == "1" ? true : (lowIoEnv == "0" ? false : Removable);   // U 盘默认低 I/O，可用 HIL_LOW_IO=0 强制关掉
         }
 
         public static void EnsureDirs()
@@ -39,7 +58,43 @@ namespace HugeLauncher
             }
             Directory.CreateDirectory(McDir);
             Directory.CreateDirectory(LauncherDir);
+            Directory.CreateDirectory(StateDir);
+            Directory.CreateDirectory(CacheDir);
+            Directory.CreateDirectory(LogDir);
+            MigrateState();
             EnsureImages();
+        }
+
+        // 一次性迁移：老版本把日志/缓存/状态写在启动器目录（可能就是 U 盘）。
+        // 新版统一搬到本地 %LOCALAPPDATA%；搬不动的留在原处也不影响使用。
+        static void MigrateState()
+        {
+            try
+            {
+                string[] files = { "checkin.dat", "ideas.dat", "stats.dat", "dashboard.dat", "fun.dat" };
+                foreach (string f in files)
+                {
+                    string a = Path.Combine(LauncherDir, f), b = Path.Combine(StateDir, f);
+                    if (File.Exists(a) && !File.Exists(b)) { try { File.Move(a, b); } catch { } }
+                }
+                string[] dirs = { "cache", "logs", "update" };
+                foreach (string d in dirs)
+                {
+                    string a = Path.Combine(LauncherDir, d), b = Path.Combine(StateDir, d);
+                    if (!Directory.Exists(a)) continue;
+                    try
+                    {
+                        Directory.CreateDirectory(b);
+                        foreach (string f in Directory.GetFiles(a))
+                        {
+                            string dst = Path.Combine(b, Path.GetFileName(f));
+                            if (!File.Exists(dst)) File.Copy(f, dst, false);
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
         }
 
         // 内嵌界面贴图：单文件 exe 分发时（旁边没有 Images/），启动时从 exe 资源释放到配置目录。

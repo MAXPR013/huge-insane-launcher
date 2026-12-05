@@ -48,7 +48,7 @@ namespace HugeLauncher.Ui
                 bool sameOn = (s == "liquid");
                 if (Glass.On != sameOn)
                 {
-                    Glass.On = sameOn;
+                    Glass.On = sameOn && !Paths.LowIo;
                     var g0 = GlassChanged;
                     if (g0 != null) g0(null, EventArgs.Empty);
                 }
@@ -59,7 +59,7 @@ namespace HugeLauncher.Ui
             bool on = (s == "liquid");
             if (Glass.On != on)
             {
-                Glass.On = on;
+                Glass.On = on && !Paths.LowIo;
                 var gh = GlassChanged;
                 if (gh != null) gh(null, EventArgs.Empty);
             }

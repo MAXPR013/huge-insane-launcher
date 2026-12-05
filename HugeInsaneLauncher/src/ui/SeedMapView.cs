@@ -264,7 +264,7 @@ namespace HugeLauncher.Ui
         const int TilePx = 256;        // 一块占 256×256 显示像素
         const int SampleScale = 2;     // 每 2×2 显示像素采样一次（生物群系 4 格一个单位，看不出差）
         const int Samples = TilePx / SampleScale;
-        static string TileDir { get { return System.IO.Path.Combine(Paths.LauncherDir, "cache", "seedmap"); } }
+        static string TileDir { get { return System.IO.Path.Combine(Paths.CacheDir, "seedmap"); } }
         readonly Dictionary<long, int[]> tiles = new Dictionary<long, int[]>();
         readonly HashSet<long> queued = new HashSet<long>();
         static readonly object hilLock = new object();

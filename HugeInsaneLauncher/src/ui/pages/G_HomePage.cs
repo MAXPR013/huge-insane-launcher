@@ -69,7 +69,7 @@ namespace HugeLauncher.Ui.Pages
             Children.Add(head);
 
             // ---- 仪表盘 ----
-            dash = new Dashboard(Path.Combine(Paths.LauncherDir, "dashboard.dat"));
+            dash = new Dashboard(Path.Combine(Paths.StateDir, "dashboard.dat"));
             RegisterWidgets();
             try { ContentHub.EnsureFallback(); } catch { }   // 先有兜底内容，再建卡片
             dash.Load();

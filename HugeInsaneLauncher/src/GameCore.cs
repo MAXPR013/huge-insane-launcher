@@ -232,7 +232,7 @@ namespace HugeLauncher
                 // 备份 json 后再改名
                 try
                 {
-                    string backupDir = Path.Combine(Paths.LauncherDir, "cache", "migration-backup");
+                    string backupDir = Path.Combine(Paths.CacheDir, "migration-backup");
                     Directory.CreateDirectory(backupDir);
                     string srcJson = Path.Combine(dir, oldId + ".json");
                     if (File.Exists(srcJson)) File.Copy(srcJson, Path.Combine(backupDir, oldId + ".json"), true);
@@ -890,11 +890,11 @@ namespace HugeLauncher
         {
             try
             {
-                string dir = Path.Combine(Paths.LauncherDir, "logs");
+                string dir = Paths.LogDir;
                 Directory.CreateDirectory(dir);
                 return Path.Combine(dir, "launch-stderr.log");
             }
-            catch { return Path.Combine(Paths.LauncherDir, "launch-stderr.log"); }
+            catch { return Path.Combine(Paths.StateDir, "launch-stderr.log"); }
         }
 
         static void StartPump(StreamReader reader, string path, string tag)

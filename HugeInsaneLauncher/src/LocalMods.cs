@@ -116,7 +116,7 @@ namespace HugeLauncher
             {
                 var e = zip.GetEntry(iconPath.Replace('\\', '/'));
                 if (e == null) return;
-                string cacheDir = Path.Combine(Paths.LauncherDir, "cache", "modicons");
+                string cacheDir = Path.Combine(Paths.CacheDir, "modicons");
                 Directory.CreateDirectory(cacheDir);
                 string dest = Path.Combine(cacheDir,
                     Math.Abs(m.FileName.GetHashCode()).ToString("x") + ".png");

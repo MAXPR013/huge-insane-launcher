@@ -514,7 +514,7 @@ namespace HugeLauncher.Ui
         {
             try
             {
-                string cache = Path.Combine(Paths.LauncherDir, "cache", "steve.png");
+                string cache = Path.Combine(Paths.CacheDir, "steve.png");
                 if (File.Exists(cache)) return LoadPng(File.ReadAllBytes(cache));
                 var bytes = ExtractSkinFromJars();
                 if (bytes != null)

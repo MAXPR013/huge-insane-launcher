@@ -91,8 +91,8 @@ namespace HugeLauncher
             Directory.CreateDirectory(dir);
             Write(dir, "crash.txt", Redact(crashText ?? ""));
             Write(dir, "env.txt", Redact(CrashReport.EnvironmentInfo() ?? ""));
-            Write(dir, "launcher.log", Redact(Tail(Path.Combine(Paths.LauncherDir, "logs", "hil.log"), 2000)));
-            Write(dir, "launch-stderr.log", Redact(Tail(Path.Combine(Paths.LauncherDir, "logs", "launch-stderr.log"), 2000)));
+            Write(dir, "launcher.log", Redact(Tail(Path.Combine(Paths.LogDir, "hil.log"), 2000)));
+            Write(dir, "launch-stderr.log", Redact(Tail(Path.Combine(Paths.LogDir, "launch-stderr.log"), 2000)));
             Write(dir, "args.txt", Redact(Tail(Path.Combine(Paths.McDir, "launch.args"), 200)));
             Write(dir, "meta.txt", "version=" + HugeLauncher.Ui.MainWindow.Version + "\nos=" + OsInfo.Describe() + "\n");
 
