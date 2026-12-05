@@ -299,6 +299,59 @@ namespace HugeLauncher
             if (!reasons.Contains(r)) reasons.Add(r);
         }
 
+        // JVM 在加载 Mod 之前就死掉的情况（agent 打不开、VM 参数不认识、Java 位数不对）
+        // 只会写在启动器自己抓的 launch-stderr.log 里，MC 的 logs/latest.log 是空的。
+        static void AddJvmStartupReasons(List<string> reasons)
+        {
+            string path = GameCore.LaunchStderrLog();
+            if (path == null || !File.Exists(path)) return;
+            string text;
+            try { text = ReadTail(path, 64 * 1024); }
+            catch { return; }
+            if (text == null) return;
+            // 只看最后一次启动（最后一段 ===== 之后）
+            int cut = text.LastIndexOf("=====", StringComparison.Ordinal);
+            if (cut > 0) text = text.Substring(cut);
+            string lower = text.ToLowerInvariant();
+
+            if (lower.Contains("error opening zip file") || lower.Contains("agent library failed agent_onload"))
+            {
+                string jar = "";
+                int i = text.IndexOf("manifest missing", StringComparison.OrdinalIgnoreCase);
+                if (i >= 0)
+                {
+                    // "manifest missing : <path>" 后面到行尾就是路径
+                    string rest = text.Substring(i + "manifest missing".Length).TrimStart(' ', ':');
+                    int nl = rest.IndexOfAny(new char[] { '\r', '\n' });
+                    jar = (nl > 0 ? rest.Substring(0, nl) : rest).Trim();
+                }
+                bool nonAscii = false;
+                if (jar.Length > 0) foreach (char c in jar) if (c > 127) { nonAscii = true; break; }
+                AddReason(reasons,
+                    "启动器给游戏挂的 Java 组件（联机 / 外置登录 agent）打不开，JVM 初始化失败、游戏秒退。\r\n"
+                    + "原因：" + (nonAscii
+                        ? "启动器所在路径含中文等非 ASCII 字符，JDK 从参数文件里解析 agent 路径时会把它转坏。"
+                        : "agent 文件缺失或被杀毒软件改坏。")
+                    + (jar.Length > 0 ? "\r\n路径：" + jar : "")
+                    + "\r\n解决：把启动器整个文件夹移到纯英文路径（例如 D:\\HIL）后重开；"
+                    + (nonAscii ? "或更新到 26.12.2 及以后版本（agent 已改走命令行传参）。" : "重装/更新启动器后重试。"));
+                return;
+            }
+            if (lower.Contains("unrecognized vm option") || lower.Contains("could not create the java virtual machine"))
+            {
+                AddReason(reasons,
+                    "Java 虚拟机启动失败：启动参数里有当前 Java 版本不认识的选项。\r\n"
+                    + "解决：版本设置里把 JVM 参数恢复默认，或改用与该版本匹配的 Java（新版用 Java 21/25）。");
+                return;
+            }
+            if (lower.Contains("unsupported class file version") || lower.Contains("unsupportedclassversionerror"))
+            {
+                AddReason(reasons,
+                    "Java 版本太低：游戏/Mod 需要更高版本的 Java 才能运行。\r\n"
+                    + "解决：版本设置里换成 Java 21 或 25（启动器会自动装）。");
+            }
+        }
+
         // 分析实例目录：收集近期日志 → 规则匹配 → 补充提取 → 堆栈反推
         public static CrashResult Analyze(string instDir)
         {
@@ -335,6 +388,9 @@ namespace HugeLauncher
                     }
                 }
             }
+
+            // 2.1 JVM 层启动失败（游戏日志里根本没有）：看我们自己抓的 stderr
+            AddJvmStartupReasons(result.Reasons);
 
             // 3. 补充信息提取（前置名、Mod 名、Java 版本号）
             Enrich(corpus, result.Reasons);

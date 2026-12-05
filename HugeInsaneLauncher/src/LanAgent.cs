@@ -25,8 +25,8 @@ namespace HugeLauncher
                 using (var rs = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName))
                 {
                     if (rs == null) { HilLog.Write("LAN破墙 内嵌 agent 资源缺失"); return null; }
-                    // 已存在且大小一致就复用（jar 内容只随启动器版本变）
-                    if (File.Exists(jar) && new FileInfo(jar).Length == rs.Length)
+                    // 已存在、大小一致、而且真的是个 zip 才复用（被改坏/截断的会重写）
+                    if (File.Exists(jar) && new FileInfo(jar).Length == rs.Length && IsJarOk(jar))
                     {
                         prepared = jar;
                         return prepared;
@@ -45,7 +45,32 @@ namespace HugeLauncher
             {
                 HilLog.Write("LAN破墙 agent 释放失败（不影响启动）: " + ex.Message);
             }
+            // 挂载前校验：被安全软件改坏 / 上次写入没写完的 jar 会让 JVM 直接
+            // "Error opening zip file or JAR manifest missing" → 整个游戏秒退。
+            // 这种时候宁可不破墙，也不能把游戏打死。
+            if (prepared.Length > 0 && !IsJarOk(prepared))
+            {
+                HilLog.Write("LAN破墙 agent jar 校验失败（可能被杀软改写），本次跳过: " + prepared);
+                prepared = "";
+            }
             return prepared.Length > 0 ? prepared : null;
+        }
+
+        // 只做最基本的 zip 头校验：'PK\x03\x04' 且不是空壳文件。
+        // 真正能不能加载交给 JVM，但截断/被替换成文本/0 字节这类问题能提前拦住。
+        static bool IsJarOk(string path)
+        {
+            try
+            {
+                var fi = new FileInfo(path);
+                if (!fi.Exists || fi.Length < 256) return false;
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    int a = fs.ReadByte(), b = fs.ReadByte(), c = fs.ReadByte(), d = fs.ReadByte();
+                    return a == 'P' && b == 'K' && c == 3 && d == 4;
+                }
+            }
+            catch { return false; }
         }
     }
 }

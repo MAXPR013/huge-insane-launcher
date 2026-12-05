@@ -733,6 +733,7 @@ namespace HugeLauncher
             if (!need) return a;
             return "\"" + a.Replace("\"", "\\\"") + "\"";
         }
+
         // account = null 时退回纯离线（沿用历史硬编码 UUID）；外置账号则注入 authlib-injector
         public static Process Launch(string id, string username, Config cfg, Action<string> log, string instanceName = null, Account account = null)
         {
@@ -819,12 +820,14 @@ namespace HugeLauncher
             var sb = new StringBuilder();
             foreach (var a in finalArgs)
                 sb.AppendLine(ArgFileToken(a));
-            // @argfile 的读取编码 = JVM 平台默认编码：Java 18+（JEP 400，delta=21/epsilon=25）固定 UTF-8；
-            // Java 17 及更早（gamma/alpha/beta/legacy）用系统 ANSI（中文 Windows 是 GBK）。
-            // 写错编码会让中文路径（如整合包同名版本）变乱码 → joptsimple 报目录不存在秒退
-            bool ansiArgFile = rv.JavaComponent != null &&
-                rv.JavaComponent.IndexOf("delta") < 0 && rv.JavaComponent.IndexOf("epsilon") < 0;
-            File.WriteAllText(argFile, sb.ToString(), ansiArgFile ? Encoding.Default : new UTF8Encoding(false));
+            // @argfile 由 JVM 启动器按 **平台默认编码** 解码（中文 Windows = GBK），
+            // 不是 UTF-8。以前按 Java 18+ 一律写 UTF-8，结果中文路径（如
+            // D:\360安全浏览器下载\... 或整合包中文名）整条 -cp / -javaagent 被打成乱码：
+            //   - agent 打不开 → "Error opening zip file" → VM 初始化失败、游戏 0.4 秒秒退
+            //   - classpath 失效 → "找不到或无法加载主类 ..."
+            // 真实用户反馈（启动器放在「360安全浏览器下载」里）就是这条。
+            // 统一用平台 ANSI 写，中文路径的机器就不会再踩。
+            File.WriteAllText(argFile, sb.ToString(), Encoding.Default);
 
             log("启动 " + id + " (玩家: " + playerName + ", 内存: " + cfg.MemoryMb + "M)");
             // 一次性提示：Defender 实时扫描是 Windows 上启动变慢的最大元凶之一
@@ -924,8 +927,21 @@ namespace HugeLauncher
             {
                 HilLog.Write("[环境] " + OsInfo.Describe() + " | Java " + javaMajor +
                              " | JVM 参数 " + before + "→" + after);
+                // 路径含中文：旧版把 -javaagent 写进 argfile 会被 JDK 转坏 → 游戏秒退。
+                // 现在 agent 走命令行，这里留一行日志方便远程排查。
+                foreach (char c in Paths.Root) if (c > 127)
+                    {
+                        HilLog.Write("[提示] 启动器路径含非 ASCII 字符，启动参数已按平台编码写入（JVM 按平台编码读 argfile）");
+                        break;
+                    }
             }
             catch { }
+        }
+
+        // 供崩溃分析读取 JVM 层启动日志（agent 打不开这类错误只在 stderr 里）
+        internal static string LaunchStderrLog()
+        {
+            try { return StderrLogPath(); } catch { return null; }
         }
         // 首次启动预写中文配置。options.txt 的 version 字段是游戏的数据版本，
         // 不匹配会被游戏整文件重置，所以从客户端 jar 里的 version.json 读真实值
