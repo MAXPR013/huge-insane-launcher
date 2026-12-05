@@ -330,11 +330,11 @@ namespace HugeLauncher
                 AddReason(reasons,
                     "启动器给游戏挂的 Java 组件（联机 / 外置登录 agent）打不开，JVM 初始化失败、游戏秒退。\r\n"
                     + "原因：" + (nonAscii
-                        ? "启动器所在路径含中文等非 ASCII 字符，JDK 从参数文件里解析 agent 路径时会把它转坏。"
+                        ? "启动器所在路径含中文等非 ASCII 字符，JVM 读参数文件时按系统编码解析，把路径转坏了。"
                         : "agent 文件缺失或被杀毒软件改坏。")
                     + (jar.Length > 0 ? "\r\n路径：" + jar : "")
                     + "\r\n解决：把启动器整个文件夹移到纯英文路径（例如 D:\\HIL）后重开；"
-                    + (nonAscii ? "或更新到 26.12.2 及以后版本（agent 已改走命令行传参）。" : "重装/更新启动器后重试。"));
+                    + (nonAscii ? "或更新到 26.12.2 及以后版本（参数文件已改按系统编码写，中文路径也能直接启动）。" : "重装/更新启动器后重试。"));
                 return;
             }
             if (lower.Contains("unrecognized vm option") || lower.Contains("could not create the java virtual machine"))
