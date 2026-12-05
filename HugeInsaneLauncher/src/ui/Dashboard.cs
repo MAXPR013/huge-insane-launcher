@@ -431,7 +431,7 @@ namespace HugeLauncher.Ui
             if (tf == null) { tf = new TranslateTransform(); s.Host.RenderTransform = tf; }
             tf.X = 0; tf.Y = 0;
             dragTf = tf;
-            if (Scroller != null) ptrV = e.GetPosition(Scroller);
+            ptrV = Scroller != null ? e.GetPosition(Scroller) : e.GetPosition(this);
             autoTimer.Start();          // 定时器负责边缘自动滚动（鼠标不动也滚）
             source.CaptureMouse();
             e.Handled = true;
@@ -440,8 +440,12 @@ namespace HugeLauncher.Ui
         void DoDrag(MouseEventArgs e)
         {
             if (dragSlot == null) return;
-            ptrV = e.GetPosition(Scroller);          // 视口坐标：自动滚动只看它，鼠标不动也滚
-            ApplyDrag(new Point(ptrV.X, ptrV.Y + (Scroller != null ? Scroller.VerticalOffset : 0)));
+            // 统一用「仪表盘内容坐标」——StartDrag 记录的 dragStart 也是这个坐标系。
+            // 以前这里取 e.GetPosition(Scroller)，首页没设置 Scroller 时拿到的是窗口坐标，
+            // 两者相减就等于把卡片瞬移到鼠标右下角。
+            if (Scroller != null) ptrV = e.GetPosition(Scroller);
+            else ptrV = e.GetPosition(this);
+            ApplyDrag(e.GetPosition(this));
         }
 
         // 统一按「仪表盘坐标」重算格子与残余位移（鼠标事件和自动滚动定时器都走这里）
@@ -648,7 +652,7 @@ namespace HugeLauncher.Ui
             if (Math.Abs(target - before) < 0.01) return;
             Scroller.ScrollToVerticalOffset(target);
             // 视口滚了，按新偏移重算卡片位置（鼠标没动，卡片仍跟着指针走）
-            ApplyDrag(new Point(ptrV.X, ptrV.Y + Scroller.VerticalOffset));
+            ApplyDrag(Mouse.GetPosition(this));   // 自动滚动后内容坐标会跟着变，跟手
         }
 
         void EndDrag()
