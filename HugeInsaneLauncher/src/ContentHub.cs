@@ -4,7 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Text;
 using System.Threading;
+using System.Web.Script.Serialization;
 
 namespace HugeLauncher
 {
@@ -49,8 +51,11 @@ namespace HugeLauncher
             ThreadPool.QueueUserWorkItem(delegate
             {
                 bool changed = false;
-                try { changed |= Fetch("news", News); } catch { }
-                if (!changed) { try { changed |= FetchMcNews(); } catch { } }
+                bool newsOk = false;
+                try { newsOk = FetchLauncherNews(); } catch { }        // 官方启动器内容接口（多、带图）
+                if (!newsOk) { try { newsOk = FetchMcNews(); } catch { } }   // 退路：抓官网文章列表
+                if (newsOk) changed = true;
+                else if (News.Count == 0) { PlaceholderNews(); ScheduleNewsRetry(); }   // 都没有：占位 + 5 分钟重试
                 bool noticeOk = false;
                 try { noticeOk = Fetch("notice", Notices); } catch { }
                 if (noticeOk) changed = true;
@@ -70,8 +75,11 @@ namespace HugeLauncher
             ThreadPool.QueueUserWorkItem(delegate
             {
                 bool changed = false;
-                try { changed |= Fetch("news", News); } catch { }
-                if (!changed) { try { changed |= FetchMcNews(); } catch { } }
+                bool newsOk = false;
+                try { newsOk = FetchLauncherNews(); } catch { }        // 官方启动器内容接口（多、带图）
+                if (!newsOk) { try { newsOk = FetchMcNews(); } catch { } }   // 退路：抓官网文章列表
+                if (newsOk) changed = true;
+                else if (News.Count == 0) { PlaceholderNews(); ScheduleNewsRetry(); }   // 都没有：占位 + 5 分钟重试
                 bool noticeOk = false;
                 try { noticeOk = Fetch("notice", Notices); } catch { }
                 if (noticeOk) changed = true;
@@ -82,6 +90,107 @@ namespace HugeLauncher
                     var h = Updated;
                     if (h != null) h();
                 }
+            });
+        }
+
+        // ---------- 官方启动器内容接口（Mojang 自己用的新闻源，多且带图） ----------
+        const string MojangContent = "https://launchercontent.mojang.com";
+
+        static bool FetchLauncherNews()
+        {
+            string txt;
+            try { txt = Net.GetString(MojangContent + "/v2/news.json?t=" + DateTime.Now.Ticks); }
+            catch { return false; }
+            if (string.IsNullOrEmpty(txt) || txt.TrimStart().StartsWith("<")) return false;
+            var root = Json.Parse(txt);
+            if (root == null) return false;
+            var arr = Json.Arr(root["entries"]);
+            if (arr == null || arr.Count == 0) return false;
+
+            var list = new List<NewsItem>();
+            for (int i = 0; i < arr.Count && list.Count < 24; i++)
+            {
+                var o = Json.Obj(arr[i]);
+                if (o == null) continue;
+                var n = new NewsItem();
+                n.Title = Json.Str(o, "title") ?? "";
+                if (n.Title.Length == 0) continue;
+                n.Sub = Json.Str(o, "category") ?? "";
+                n.Date = Json.Str(o, "date") ?? "";
+                var img = Json.Obj(o["newsPageImage"]);
+                if (img == null) img = Json.Obj(o["playPageImage"]);
+                string cover = img != null ? (Json.Str(img, "url") ?? "") : "";
+                if (cover.StartsWith("/")) cover = MojangContent + cover;
+                n.Cover = cover;
+                string link = Json.Str(o, "readMoreLink") ?? "";
+                if (link.Length == 0)
+                {
+                    string id = Json.Str(o, "id") ?? "";
+                    if (id.Length > 0) link = "https://www.minecraft.net/en-us/article/" + id;
+                }
+                n.Url = link;
+                list.Add(n);
+            }
+            if (list.Count == 0) return false;
+
+            lock (News) { News.Clear(); News.AddRange(list); }
+            // 缓存成 {"items":[...]}，下次冷启动先有内容
+            try
+            {
+                var items = new List<Dictionary<string, object>>();
+                foreach (var n in list)
+                {
+                    var d = new Dictionary<string, object>();
+                    d["title"] = n.Title; d["sub"] = n.Sub; d["date"] = n.Date; d["cover"] = n.Cover; d["url"] = n.Url;
+                    items.Add(d);
+                }
+                var wrap = new Dictionary<string, object>();
+                wrap["items"] = items;
+                Directory.CreateDirectory(CacheDir);
+                File.WriteAllText(CachePath("news"), new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(wrap), new UTF8Encoding(false));
+            }
+            catch { }
+            return true;
+        }
+
+        // 取不到新闻：显示占位，5 分钟后自动重试（最多 3 次，避免一直打）
+        static void PlaceholderNews()
+        {
+            lock (News)
+            {
+                News.Clear();
+                var n = new NewsItem();
+                n.Title = "暂时无法获取新闻";
+                n.Sub = "5 分钟后自动重试";
+                n.Url = "https://www.minecraft.net/en-us/article";
+                News.Add(n);
+            }
+        }
+
+        static bool newsRetrying;
+        static void ScheduleNewsRetry()
+        {
+            if (newsRetrying) return;
+            newsRetrying = true;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    for (int i = 0; i < 3; i++)
+                    {
+                        System.Threading.Thread.Sleep(TimeSpan.FromMinutes(5));
+                        bool ok = false;
+                        try { ok = FetchLauncherNews(); } catch { }
+                        if (ok)
+                        {
+                            var h = Updated;
+                            if (h != null) h();
+                            return;
+                        }
+                    }
+                }
+                catch { }
+                finally { newsRetrying = false; }
             });
         }
 
