@@ -566,8 +566,8 @@ namespace HugeLauncher.Ui.Pages
             var g = new Grid();
             g.ColumnDefinitions.Add(UiHelpers.StarCol());
             g.ColumnDefinitions.Add(UiHelpers.AutoCol());
-            string noticeText = "26.12 更新预告：首页小部件、种子地图内测、账号页重做";
-            string noticeDate = "2 天前";
+            string noticeText = "26.12.5 已发布：下载管理改版 · 进度不再提前 100% · 取消与托盘 · 原版安装提速";
+            string noticeDate = "本次更新";
             if (ContentHub.Notices.Count > 0)
             {
                 noticeText = ContentHub.Notices[0].Title;

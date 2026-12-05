@@ -51,7 +51,11 @@ namespace HugeLauncher
                 bool changed = false;
                 try { changed |= Fetch("news", News); } catch { }
                 if (!changed) { try { changed |= FetchMcNews(); } catch { } }
-                try { changed |= Fetch("notice", Notices); } catch { }
+                bool noticeOk = false;
+                try { noticeOk = Fetch("notice", Notices); } catch { }
+                if (noticeOk) changed = true;
+                else if (Notices.Count > 0) { lock (Notices) Notices.Clear(); }   // 服务端没数据就别用旧缓存
+                EnsureFallback();
                 if (changed)
                 {
                     var h = Updated;
@@ -68,7 +72,11 @@ namespace HugeLauncher
                 bool changed = false;
                 try { changed |= Fetch("news", News); } catch { }
                 if (!changed) { try { changed |= FetchMcNews(); } catch { } }
-                try { changed |= Fetch("notice", Notices); } catch { }
+                bool noticeOk = false;
+                try { noticeOk = Fetch("notice", Notices); } catch { }
+                if (noticeOk) changed = true;
+                else if (Notices.Count > 0) { lock (Notices) Notices.Clear(); }   // 服务端没数据就别用旧缓存
+                EnsureFallback();
                 if (changed)
                 {
                     var h = Updated;
@@ -228,7 +236,7 @@ namespace HugeLauncher
             if (Notices.Count == 0)
             {
                 var n = new NoticeItem();
-                n.Title = "HIL " + HugeLauncher.Ui.MainWindow.Version + " 已发布：导航自定义、新手引导、种子地图加速";
+                n.Title = "HIL " + HugeLauncher.Ui.MainWindow.Version + " 已发布：下载管理改版、取消按钮生效、更新进度窗口";
                 n.Date = "本次更新";
                 Notices.Add(n);
             }
