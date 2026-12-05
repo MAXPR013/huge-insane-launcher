@@ -452,7 +452,9 @@ namespace HugeLauncher.Ui.Pages
             List<NewsItem> all = ContentHub.News;
             if (all.Count == 0) { ContentHub.EnsureFallback(); all = ContentHub.News; }
             int start = newsOffset % Math.Max(1, all.Count);
-            for (int i = 0; i < 3 && all.Count > 0; i++)
+            // 条数不再写死 3：小部件拉高就多显示，拉矮就内部滚动（最多 12 条，避免一次建太多控件）
+            int rows = Math.Min(all.Count, 12);
+            for (int i = 0; i < rows && all.Count > 0; i++)
             {
                 NewsItem it = all[(start + i) % all.Count];
                 var row = new Grid();
@@ -520,7 +522,12 @@ namespace HugeLauncher.Ui.Pages
                 }
                 list.Children.Add(row);
             }
-            g.Children.Add(list);
+            var scroller = new ScrollViewer();
+            scroller.Content = list;
+            scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            scroller.CanContentScroll = false;
+            g.Children.Add(scroller);
 
             var swap = new FlatButton("换一批");
             swap.SetFontSize(11);
@@ -532,7 +539,7 @@ namespace HugeLauncher.Ui.Pages
             swap.Click += delegate
             {
                 int total = ContentHub.News.Count;
-                newsOffset += total > 3 ? 3 : 1;
+                newsOffset += total > 3 ? Math.Min(3, total - 1) : 1;
                 RefreshContent();
             };
             Grid.SetColumn(swap, 1);

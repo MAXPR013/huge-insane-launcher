@@ -19,7 +19,7 @@ namespace HugeLauncher.Ui
     {
         const string BrandName = "Huge Insane Launcher";
         // 版本号规则：年份.月份.该月第几个版本（当月首个省略末项，第二个为 1）
-        public const string Version = "26.11.7";
+        public const string Version = "26.11.8";
         public const string Channel = "Alpha";   // 渠道徽章：Alpha/Beta/Release
 
         Config cfg;
@@ -133,6 +133,7 @@ namespace HugeLauncher.Ui
 
         public MainWindow()
         {
+            Splash.Step("正在读取配置…", 14);
             cfg = Config.Load();
             if (Environment.GetEnvironmentVariable("HIL_ONBOARD_DEMO") == "1") cfg.Onboarded = false;
             AccountStore.Init(cfg);   // 账号库：首启从用户名历史迁移离线账号
@@ -147,6 +148,7 @@ namespace HugeLauncher.Ui
                 Dispatcher.BeginInvoke(new Action(delegate { RefreshSteve(); }));
             };
             Modrinth.MirrorOverride = string.IsNullOrEmpty(cfg.ModrinthMirror) ? null : cfg.ModrinthMirror;
+            Splash.Step("正在检查运行环境…", 26);
             UiWatchdog.Start(Dispatcher);   // 卡顿哨兵：只观测不改行为，卡死记录进 hil.log
             ThemeManager.Speed = cfg.AnimSpeed;
             ThemeManager.ApplyTheme(cfg.Theme);
@@ -214,10 +216,39 @@ namespace HugeLauncher.Ui
             Background = new SolidColorBrush(Colors.Transparent);
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
+            Splash.Step("正在构建界面…", 55);
             BuildUi();
+            Splash.Step("正在初始化界面…", 78);
             ThemeManager.SkinChanged += delegate { Frost.Refresh(); RebuildUi(); };
             ThemeManager.LayoutChanged += delegate { RebuildUi(); };
             WireAiSteve();
+
+            // 拖 .minecraft（或其上层目录）进窗口 → 直接进迁移页并扫描
+            AllowDrop = true;
+            DragOver += delegate(object s, System.Windows.DragEventArgs e)
+            {
+                bool ok = e.Data != null && e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop);
+                e.Effects = ok ? System.Windows.DragDropEffects.Copy : System.Windows.DragDropEffects.None;
+                e.Handled = true;
+            };
+            Drop += delegate(object s, System.Windows.DragEventArgs e)
+            {
+                try
+                {
+                    var files = e.Data.GetData(System.Windows.DataFormats.FileDrop) as string[];
+                    if (files == null || files.Length == 0) return;
+                    string mc = LauncherScan.NormalizeMcDir(files[0]);
+                    if (mc == null)
+                    {
+                        ShowBubble("这个文件夹里没有 .minecraft，换一个试试", false, null);
+                        return;
+                    }
+                    HugeLauncher.Ui.Pages.PageMigrate.SetPending(mc);
+                    Navigate("settings:migrate");
+                }
+                catch { }
+            };
+
             Loaded += OnLoaded;
             // [临时探针] --bubble-demo：启动后弹一条固定气泡，供截图排查玻璃折射错位
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "--bubble-demo") >= 0)
@@ -706,7 +737,9 @@ namespace HugeLauncher.Ui
             activeGroup = -1;   // 让 SelectGroup 重新建二级边栏
             bubbleVisible = false;
             Content = null;
+            Splash.Step("正在构建界面…", 55);
             BuildUi();
+            Splash.Step("正在初始化界面…", 78);
             WireAiSteve();      // 幂等（先退订再订阅）
             RefreshAiVisibility();
             Glass.Init(rootBorder);   // 玻璃活底换到新根
@@ -2629,10 +2662,18 @@ namespace HugeLauncher.Ui
         // 入场动画：淡入 250ms + 整体上移 14px 回弹 600ms（PCL 主窗口配方）
         void OnLoaded(object sender, RoutedEventArgs e)
         {
+            Splash.Step("正在准备首页…", 94);
             RefreshVersionText();
             string startPage = Environment.GetEnvironmentVariable("HIL_START_PAGE");
             Navigate(string.IsNullOrEmpty(startPage) ? FirstNavKey() : startPage);
             FloatBall.Sync(cfg);   // 启动=全窗模式，不出球；注册配置备用
+            // 首帧已经画出来了（IsVisibleChanged/Loaded 之后），再撤启动屏
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate
+            {
+                Splash.Step("准备就绪", 100);
+                Splash.Mark("主窗首帧");
+                Splash.Close();
+            }));
             // 液态玻璃活底：启动逐帧对齐循环（幂等；不再需要截屏/去抖/排除注册）
             Glass.Init(rootBorder);
             if (ThemeManager.AnimOn)
@@ -2871,6 +2912,38 @@ namespace HugeLauncher.Ui
                         launchCfg.Priority = prio;
                         if (gcb.HasValue) launchCfg.GcBoost = gcb.Value;
                     }
+
+                    // 启动前系统兼容性闸门：系统版本低于该版本所需 Java 支持范围时，
+                    // JVM 会在几十毫秒内直接退出（用户只看到“崩溃”），所以先讲清楚再问要不要硬试。
+                    try
+                    {
+                        var rvGate = GameCore.Resolve(launchId);
+                        int needJava = rvGate != null && rvGate.JavaMajor > 0 ? rvGate.JavaMajor : 8;
+                        var verdict = Compat.Check(needJava, launchId);
+                        if (verdict.Block)
+                        {
+                            bool force = false;
+                            string msg = verdict.Reason + "\n\n" + verdict.Detail + "\n仍要尝试吗？（很可能仍然启动失败）";
+                            Dispatcher.Invoke(new Action(delegate
+                            {
+                                force = MessageBox.Show(this, msg, "这个系统可能不支持该版本",
+                                    MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+                            }));
+                            AppendLog(verdict.Reason);
+                            AppendLog(OsInfo.Describe());
+                            if (!force)
+                            {
+                                AppendLog("已取消启动：系统版本不支持");
+                                return;
+                            }
+                            AppendLog("用户选择仍要尝试（已知可能失败）");
+                        }
+                        else if (verdict.Warn)
+                        {
+                            AppendLog("[提示] " + verdict.Reason);
+                        }
+                    }
+                    catch { }
 
                     // 启动前内存预检：可用内存不够时会弹「Could not create the Java Virtual Machine」，
                     // 那个报错看不出原因，所以先问一句要不要继续。

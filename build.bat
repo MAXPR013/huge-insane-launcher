@@ -9,6 +9,7 @@ rem HugeInsaneLauncher\Images on startup (see Paths.EnsureImages).
  -r:System.Web.Extensions.dll -r:System.Xml.dll -r:System.Security.dll ^
  -r:System.IO.Compression.dll -r:System.IO.Compression.FileSystem.dll ^
  -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.Xaml.dll ^
+ -win32manifest:"app.manifest" ^
  -win32icon:"HugeInsaneLauncher\Images\hil.ico" ^
  -resource:"HugeInsaneLauncher\Images\steve.png",stevepng ^
  -resource:"HugeInsaneLauncher\Images\items.zip",img.items.zip ^

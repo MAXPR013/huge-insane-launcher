@@ -56,9 +56,65 @@ namespace HugeLauncher
                 Add(list, drives[i] + "\\MC\\.minecraft", "盘符");
                 Add(list, drives[i] + "\\Minecraft\\.minecraft", "盘符");
             }
+
+            // 第三方启动器常把 .minecraft 放在自己的目录旁边（PCL / PCL SE / HMCL / OpenLauncher…）
+            string user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+            string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            string[] bases = { user, desktop, docs, "D:\\", "E:\\", "F:\\" };
+            string[] brands = { "PCL", "PCLSE", "PCLCE", "PCL SE", "HMCL", "HMCL-3.5", "OpenLauncher", "BakaXL", "HIL" };
+            for (int b = 0; b < bases.Length; b++)
+            {
+                string baseDir = bases[b];
+                if (string.IsNullOrEmpty(baseDir)) continue;
+                for (int i = 0; i < brands.Length; i++)
+                {
+                    Add(list, Path.Combine(baseDir, brands[i], ".minecraft"), brands[i]);
+                    Add(list, Path.Combine(baseDir, brands[i] + "-", ".minecraft"), brands[i]);
+                }
+                // 浅层自动发现：目录下有 .minecraft 就当候选（最多看 400 个目录，避免拖慢启动）
+                try
+                {
+                    if (!Directory.Exists(baseDir)) continue;
+                    string[] subs = Directory.GetDirectories(baseDir);
+                    int limit = Math.Min(subs.Length, 400);
+                    for (int i = 0; i < limit; i++)
+                    {
+                        string mc = Path.Combine(subs[i], ".minecraft");
+                        try { if (Directory.Exists(mc)) Add(list, mc, "自动发现"); } catch { }
+                    }
+                }
+                catch { }
+            }
             return list;
         }
 
+        // 用户拖进来的可能是 .minecraft 本身、也可能是一个已经装过游戏的目录
+        public static string NormalizeMcDir(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return null;
+                if (File.Exists(path)) path = Path.GetDirectoryName(path);
+                if (!Directory.Exists(path)) return null;
+                if (string.Equals(Path.GetFileName(path.TrimEnd('\\')), ".minecraft", StringComparison.OrdinalIgnoreCase)) return path;
+                string inner = Path.Combine(path, ".minecraft");
+                if (Directory.Exists(inner)) return inner;
+                if (Directory.Exists(Path.Combine(path, "versions"))) return path;
+                // 再往下找一层（PCLSE\PCLSE\.minecraft 这种）
+                try
+                {
+                    foreach (string d in Directory.GetDirectories(path))
+                    {
+                        string mc = Path.Combine(d, ".minecraft");
+                        if (Directory.Exists(mc)) return mc;
+                    }
+                }
+                catch { }
+                return null;
+            }
+            catch { return null; }
+        }
         static void Add(List<string[]> list, string path, string source)
         {
             if (string.IsNullOrEmpty(path)) return;

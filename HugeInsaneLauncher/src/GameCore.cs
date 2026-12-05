@@ -445,6 +445,7 @@ namespace HugeLauncher
             public string MainClass;
             public string AssetIndexId;
             public string JavaComponent;
+            public int JavaMajor;                      // json 里 javaVersion.majorVersion
             public List<DownloadTask> Libraries = new List<DownloadTask>();
             public List<string> JvmArgs = new List<string>();
             public List<string> GameArgs = new List<string>();
@@ -537,6 +538,14 @@ namespace HugeLauncher
                 if (ai != null && Json.Str(ai, "id") != null) r.AssetIndexId = Json.Str(ai, "id");
                 var jv = j.TryGetValue("javaVersion", out tmpObj) ? Json.Obj(tmpObj) : null;
                 if (jv != null && Json.Str(jv, "component") != null) r.JavaComponent = Json.Str(jv, "component");
+                if (jv != null)
+                {
+                    object mv;
+                    if (jv.TryGetValue("majorVersion", out mv) && mv != null)
+                    {
+                        try { r.JavaMajor = Convert.ToInt32(mv); } catch { }
+                    }
+                }
 
                 var libs = j.TryGetValue("libraries", out tmpObj) ? Json.Arr(tmpObj) : null;
                 if (libs != null)
@@ -794,7 +803,12 @@ namespace HugeLauncher
                 finalArgs.Add("-javaagent:" + Paths.Fwd(AuthlibInjector.JarPath) + "=" + account.Server);
                 finalArgs.Add("-Dauthlibinjector.side=client");
             }
-            foreach (var a in rv.JvmArgs) finalArgs.Add(Sub(a, map));
+            // 按实际 JVM 大版本裁剪它不认识的参数（否则 “Unrecognized VM option” 会秒退）
+            int javaMajor = JavaProbe.Major(javaw);
+            if (javaMajor <= 0) javaMajor = rv.JavaMajor;
+            List<string> safeJvm = Compat.FilterJvmArgs(rv.JvmArgs, javaMajor);
+            LogCompat(javaMajor, rv.JvmArgs.Count, safeJvm.Count);
+            foreach (var a in safeJvm) finalArgs.Add(Sub(a, map));
             finalArgs.Add(rv.MainClass);
             if (rv.GameArgs.Count > 0)
                 foreach (var a in rv.GameArgs) finalArgs.Add(Sub(a, map));
@@ -819,15 +833,39 @@ namespace HugeLauncher
                 cfg.DefenderTipShown = true;
                 log("小提示：把 .minecraft 目录加进 Windows 安全中心的「排除项」，启动和加载会明显更快（只需设置一次）");
             }
+            // 用 java.exe（可捕获输出）而不是 javaw：启动失败时才说得出原因
+            string javaExe = javaw.Replace("javaw.exe", "java.exe");
+            if (!File.Exists(javaExe)) javaExe = javaw;
             var psi = new ProcessStartInfo
             {
-                FileName = javaw,
+                FileName = javaExe,
                 Arguments = "@\"" + argFile + "\"",
                 WorkingDirectory = instDir,
                 UseShellExecute = false,
-                CreateNoWindow = true
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
             };
             var proc = Process.Start(psi);
+            try
+            {
+                // 先把上下文写进日志：即使没有任何输出，也能知道用的是谁、什么环境
+                try
+                {
+                    using (var fs = new FileStream(StderrLogPath(), FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                    using (var sw = new StreamWriter(fs, Encoding.UTF8))
+                    {
+                        sw.WriteLine("===== " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " 启动 " + id + " =====");
+                        sw.WriteLine("[环境] " + OsInfo.Describe() + " | Java " + javaMajor + " | " + Path.GetFileName(javaExe));
+                        sw.WriteLine("[参数] " + argFile);
+                        sw.Flush();
+                    }
+                }
+                catch { }
+                StartPump(proc.StandardError, StderrLogPath(), "[stderr]");
+                StartPump(proc.StandardOutput, StderrLogPath(), "[stdout]");
+            }
+            catch { }
 
             try
             {
@@ -844,6 +882,51 @@ namespace HugeLauncher
             return proc;
         }
 
+        // 启动日志（stderr/stdout）落盘：启动失败时把最后几行给用户看
+        static string StderrLogPath()
+        {
+            try
+            {
+                string dir = Path.Combine(Paths.LauncherDir, "logs");
+                Directory.CreateDirectory(dir);
+                return Path.Combine(dir, "launch-stderr.log");
+            }
+            catch { return Path.Combine(Paths.LauncherDir, "launch-stderr.log"); }
+        }
+
+        static void StartPump(StreamReader reader, string path, string tag)
+        {
+            if (reader == null) return;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    using (var fs = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                    using (var sw = new StreamWriter(fs, System.Text.Encoding.UTF8))
+                    {
+                        sw.WriteLine(tag + " ---- " + DateTime.Now.ToString("HH:mm:ss"));
+                        sw.Flush();
+                        string line;
+                        while ((line = reader.ReadLine()) != null)
+                        {
+                            sw.WriteLine(tag + " " + line);
+                            sw.Flush();
+                        }
+                    }
+                }
+                catch { }
+            });
+        }
+
+        static void LogCompat(int javaMajor, int before, int after)
+        {
+            try
+            {
+                HilLog.Write("[环境] " + OsInfo.Describe() + " | Java " + javaMajor +
+                             " | JVM 参数 " + before + "→" + after);
+            }
+            catch { }
+        }
         // 首次启动预写中文配置。options.txt 的 version 字段是游戏的数据版本，
         // 不匹配会被游戏整文件重置，所以从客户端 jar 里的 version.json 读真实值
         static void EnsureOptionsTxt(string instDir, string rootId)

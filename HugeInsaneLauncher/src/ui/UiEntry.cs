@@ -7,6 +7,11 @@ namespace HugeLauncher.Ui
         {
             HilLog.Init();
             HilLog.WriteEnvironment();
+
+            // 启动屏要在 Application 之后、主窗之前出现：先给用户反馈，再干重活
+            Splash.Begin();
+            Splash.Step("正在读取配置…", 8);
+
             var app = new System.Windows.Application();
             // 启动器全局异常兜底：写日志 → 深色错误报告对话框
             app.DispatcherUnhandledException += delegate(object s, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
@@ -16,9 +21,39 @@ namespace HugeLauncher.Ui
                 e.Handled = true;
                 try { new CrashDialog(detail, CrashReport.EnvironmentInfo()).ShowDialog(); } catch { }
             };
-            Config cfg0 = Config.Load();
+
+            Config cfg0;
+            try
+            {
+                cfg0 = Config.Load();
+                Splash.Mark("配置已读取");
+            }
+            catch (System.Exception ex)
+            {
+                Splash.Fail("读取配置失败：" + ex.Message);
+                HilLog.Write("启动失败(配置): " + ex);
+                return;
+            }
+
+            Splash.Step("正在检查运行环境…", 20);
             DarkScrollBar.Register(app, cfg0.Skin != "solid");   // 流光/霜面用细滚动条，素底用经典滚动条
-            app.Run(new MainWindow());
+
+            Splash.Step("正在初始化界面…", 34);
+            MainWindow mw;
+            try
+            {
+                mw = new MainWindow();
+                Splash.Mark("主窗构造完成");
+            }
+            catch (System.Exception ex)
+            {
+                Splash.Fail("界面初始化失败：" + ex.Message);
+                HilLog.Write("启动失败(界面): " + CrashReport.FormatException(ex));
+                return;
+            }
+
+            Splash.Step("正在准备首页…", 88);
+            app.Run(mw);
         }
     }
 }

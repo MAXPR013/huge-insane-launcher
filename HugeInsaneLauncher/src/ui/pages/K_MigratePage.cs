@@ -2,6 +2,7 @@
 // 导航 key: settings:migrate
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,6 +26,7 @@ namespace HugeLauncher.Ui.Pages
         readonly Dictionary<string, MiniCheckBox> rootChecks = new Dictionary<string, MiniCheckBox>();
         readonly Dictionary<string, MiniCheckBox> verChecks = new Dictionary<string, MiniCheckBox>();
         string[] manualRoot;
+        public static string PendingPath;   // 主窗口拖入/手动指定后放进来的路径
 
         public PageMigrate()
         {
@@ -58,7 +60,7 @@ namespace HugeLauncher.Ui.Pages
             scanBtn.SetPadding(new Thickness(12, 4, 12, 4));
             scanBtn.SetCornerRadius(new CornerRadius(6));
             scanBtn.HorizontalAlignment = HorizontalAlignment.Right;
-            scanBtn.Click += delegate { StartScan(); };
+            scanBtn.Click += delegate { StartScan(true); };
             head.Children.Add(scanBtn);
             Children.Add(head);
 
@@ -128,12 +130,20 @@ namespace HugeLauncher.Ui.Pages
 
         public override void OnEnter()
         {
-            if (all.Count == 0) StartScan();
+            if (!string.IsNullOrEmpty(PendingPath)) { StartScan(true); return; }
+            if (all.Count == 0) StartScan(false);
         }
 
-        void StartScan()
+        // 主窗口拖文件进来时调用：切到本页并立刻扫描该路径
+        public static void SetPending(string path)
         {
-            if (all.Count > 0) return;   // 已在扫
+            string mc = LauncherScan.NormalizeMcDir(path);
+            PendingPath = mc ?? path;
+        }
+
+        void StartScan(bool force)
+        {
+            if (!force && all.Count > 0) return;   // 已在扫
             status.Text = "正在扫描…";
             scanBtn.IsEnabled = false;
             importBtn.IsEnabled = false;
@@ -143,7 +153,15 @@ namespace HugeLauncher.Ui.Pages
                 var roots = new List<string[]>();
                 try
                 {
-                    var candidates = LauncherScan.CandidateRoots();
+                    var candidates = new List<string[]>();
+                    // 拖进来/手动指定的路径优先
+                    if (!string.IsNullOrEmpty(PendingPath))
+                    {
+                        string mc = LauncherScan.NormalizeMcDir(PendingPath) ?? PendingPath;
+                        if (Directory.Exists(mc)) candidates.Add(new string[] { mc, "手动指定" });
+                        PendingPath = null;
+                    }
+                    candidates.AddRange(LauncherScan.CandidateRoots());
                     for (int i = 0; i < candidates.Count; i++)
                     {
                         var list = LauncherScan.ScanRoot(candidates[i][0], candidates[i][1]);
@@ -182,11 +200,48 @@ namespace HugeLauncher.Ui.Pages
             if (roots.Count == 0)
             {
                 var none = new TextBlock();
-                none.Text = "没找到别的启动器目录。可以把 .minecraft 拖进来，或用「手动指定」加一个路径。";
+                none.Text = "没找到别的启动器目录。可以把 .minecraft 文件夹直接拖进窗口，或点下面的按钮指定。";
                 none.FontSize = 12;
                 none.TextWrapping = TextWrapping.Wrap;
                 none.Foreground = Palette.B(Palette.Dim);
                 sp.Children.Add(none);
+
+                var emptyBtns = new StackPanel();
+                emptyBtns.Orientation = Orientation.Horizontal;
+                emptyBtns.Margin = new Thickness(0, 10, 0, 0);
+
+                var pick = new FlatButton("选择文件夹…");
+                pick.SetFontSize(12);
+                pick.SetPadding(new Thickness(12, 4, 12, 4));
+                pick.SetCornerRadius(new CornerRadius(6));
+                pick.SetColors(ThemeManager.CurrentColor, Palette.Lighten(ThemeManager.CurrentColor, 0.12), Palette.Dark, Palette.Dark);
+                pick.Margin = new Thickness(0, 0, 8, 0);
+                pick.Click += delegate
+                {
+                    var dlg = new System.Windows.Forms.FolderBrowserDialog();
+                    dlg.Description = "选择其他启动器的 .minecraft 文件夹（或它的上一层目录）";
+                    dlg.ShowNewFolderButton = false;
+                    try
+                    {
+                        if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                        {
+                            PendingPath = dlg.SelectedPath;
+                            StartScan(true);
+                        }
+                    }
+                    catch { }
+                };
+                emptyBtns.Children.Add(pick);
+
+                var rescan = new FlatButton("重新扫描常见位置");
+                rescan.SetFontSize(12);
+                rescan.SetPadding(new Thickness(12, 4, 12, 4));
+                rescan.SetCornerRadius(new CornerRadius(6));
+                rescan.SetColors(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(26, 255, 255, 255), Palette.Dim, Palette.Text);
+                rescan.Click += delegate { StartScan(true); };
+                emptyBtns.Children.Add(rescan);
+
+                sp.Children.Add(emptyBtns);
             }
             for (int i = 0; i < roots.Count; i++)
             {
