@@ -20,6 +20,7 @@ namespace HugeLauncher.Ui.Pages
         Border picker;
         Grid root;
         int newsOffset;   // 「换一批」的游标
+        int newsVisibleRows = 3;   // 当前卡片高度能放几条
 
         public PageHome()
         {
@@ -453,6 +454,7 @@ namespace HugeLauncher.Ui.Pages
             if (all.Count == 0) { ContentHub.EnsureFallback(); all = ContentHub.News; }
             int start = newsOffset % Math.Max(1, all.Count);
             // 条数不再写死 3：小部件拉高就多显示，拉矮就内部滚动（最多 12 条，避免一次建太多控件）
+            var rowEls = new List<UIElement>();
             int rows = Math.Min(all.Count, 12);
             for (int i = 0; i < rows && all.Count > 0; i++)
             {
@@ -521,13 +523,24 @@ namespace HugeLauncher.Ui.Pages
                     row.MouseLeftButtonUp += delegate { try { System.Diagnostics.Process.Start(href); } catch { } };
                 }
                 list.Children.Add(row);
+                rowEls.Add(row);
             }
-            var scroller = new ScrollViewer();
-            scroller.Content = list;
-            scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            scroller.CanContentScroll = false;
-            g.Children.Add(scroller);
+            g.Children.Add(list);
+            // 条数由卡片高度决定：拉高多显示，拉矮少显示；不滚动、不加滚动条
+            const double RowHeight = 34;
+            Action applyRows = delegate
+            {
+                double h = g.ActualHeight;
+                if (h <= 0) return;
+                int fit = (int)((h + 4) / RowHeight);
+                if (fit < 1) fit = 1;
+                if (fit > rowEls.Count) fit = rowEls.Count;
+                for (int i = 0; i < rowEls.Count; i++)
+                    rowEls[i].Visibility = i < fit ? Visibility.Visible : Visibility.Collapsed;
+                newsVisibleRows = fit;
+            };
+            g.SizeChanged += delegate { applyRows(); };
+            applyRows();
 
             var swap = new FlatButton("换一批");
             swap.SetFontSize(11);
@@ -539,7 +552,8 @@ namespace HugeLauncher.Ui.Pages
             swap.Click += delegate
             {
                 int total = ContentHub.News.Count;
-                newsOffset += total > 3 ? Math.Min(3, total - 1) : 1;
+                int step = newsVisibleRows > 0 ? newsVisibleRows : 3;
+                newsOffset += total > step ? Math.Min(step, total - 1) : 1;
                 RefreshContent();
             };
             Grid.SetColumn(swap, 1);

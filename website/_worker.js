@@ -93,11 +93,27 @@ async function handleRelay(request, env) {
   return env.RELAY_SVC.fetch(request);
 }
 
+// 内容接口：从 KV 读预先聚合好的 news / notice（由 content-cron Worker 定时写入）
+async function handleContent(key, env) {
+  if (!env.CONTENT) return json({ error: { message: "内容 KV 未绑定（CONTENT）" } }, 503);
+  const raw = await env.CONTENT.get(key === "notice" ? "notice" : "news");
+  if (!raw) return json({ items: [] }, 200);
+  return new Response(raw, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
+    },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/hshi") return handleHshi(request, env);
     if (url.pathname === "/api/relay") return handleRelay(request, env);
+    if (url.pathname === "/api/news.json") return handleContent("news", env);
+    if (url.pathname === "/api/notice.json") return handleContent("notice", env);
     // 其余请求交给静态资产（SPA 回退等项目配置不受影响）
     return env.ASSETS.fetch(request);
   },

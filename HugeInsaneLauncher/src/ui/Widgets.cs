@@ -909,6 +909,14 @@ namespace HugeLauncher.Ui
 
         public SmoothScrollViewer()
         {
+            // 触屏：允许手指拖动滚动
+            PanningMode = PanningMode.VerticalOnly;
+            IsManipulationEnabled = true;
+            InitSmooth();   // 原来构造函数体被拆到这里，必须调用，否则 timer/rubber 为 null
+        }
+
+        void InitSmooth()
+        {
             // ScrollViewer 默认 Focusable=true 且自带虚线焦点样式：点击内容时焦点落上来，
             // 瓷砖里就浮出一个大虚线框。滚轮滚动走 MouseWheel 悬停事件，不需要焦点，直接禁掉
             Focusable = false;

@@ -179,6 +179,30 @@ namespace HugeLauncher.Ui
             var btnOk = MakeBtn("知道了", true);
             btnOk.Click += delegate { Close(); };
             btnRow.Children.Add(btnOk);
+
+            var btnFeedback = MakeBtn("一键反馈给作者", false);
+            btnFeedback.Click += delegate
+            {
+                var ask = MessageBox.Show(this,
+                    "将把崩溃报告、最近日志和系统信息发送给作者。\n账号令牌与用户名路径已自动隐藏。\n\n继续发送吗？",
+                    "一键反馈", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (ask != MessageBoxResult.Yes) return;
+                btnFeedback.SetEnabled(false);
+                btnFeedback.Text = "正在发送…";
+                string crash = string.Join("\r\n\r\n", gameResult.Reasons.ToArray())
+                    + "\r\n\r\n" + (gameResult.Excerpt ?? "");
+                Feedback.SendAsync(crash, delegate(bool ok, string msg)
+                {
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        btnFeedback.Text = ok ? "已发送 ✓" : "发送失败";
+                        if (!ok) btnFeedback.SetEnabled(true);
+                        MessageBox.Show(this, msg, ok ? "反馈已发送" : "反馈未发送",
+                            MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                    }));
+                });
+            };
+            btnRow.Children.Add(btnFeedback);
             if (gameResult.DirectFile != null)
             {
                 var btnLog = MakeBtn("查看日志", false);

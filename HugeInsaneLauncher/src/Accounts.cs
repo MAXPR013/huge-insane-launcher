@@ -25,6 +25,10 @@ namespace HugeLauncher
         // 离线模式历史遗留：所有离线用户共用的占位 UUID（GameCore 旧行为，保持兼容）
         public const string LegacyUuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
 
+        // WPF 绑定只认属性：Name 是字段，任何 Binding("Name") 都会静默失败（下拉条目空白）。
+        // 重写 ToString 后，ComboBox 的 Text 与本项默认内容都能拿到名字。
+        public override string ToString() { return Name ?? ""; }
+
         public string TypeLabel
         {
             get

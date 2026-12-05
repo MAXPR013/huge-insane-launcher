@@ -19,8 +19,8 @@ namespace HugeLauncher.Ui
     {
         const string BrandName = "Huge Insane Launcher";
         // 版本号规则：年份.月份.该月第几个版本（当月首个省略末项，第二个为 1）
-        public const string Version = "26.11.8";
-        public const string Channel = "Alpha";   // 渠道徽章：Alpha/Beta/Release
+        public const string Version = "26.12.1";
+        public const string Channel = "Release";   // 渠道徽章：Alpha/Beta/Release
 
         Config cfg;
         DarkComboBox userCombo;
@@ -1395,8 +1395,8 @@ namespace HugeLauncher.Ui
 
             userCombo = new DarkComboBox();
             userCombo.IsEditable = true;
-            userCombo.DisplayMemberPath = "Name";   // 账号选择器：条目是 Account，显示名字
-            userCombo.Margin = new Thickness(24, 15, 24, 0);
+            userCombo.DisplayMemberPath = null;   // 条目用 Account.ToString() 显示
+        userCombo.Margin = new Thickness(24, 15, 24, 0);
             userCombo.ItemsSource = AccountStore.All();
             var selAcc = AccountStore.Selected();
             userCombo.Text = selAcc != null ? selAcc.Name : cfg.Username;
@@ -2673,6 +2673,15 @@ namespace HugeLauncher.Ui
                 Splash.Step("准备就绪", 100);
                 Splash.Mark("主窗首帧");
                 Splash.Close();
+                // 更新完成报告：等主窗稳定 800ms 再弹，不打断刚打开的操作
+                var repTimer = new System.Windows.Threading.DispatcherTimer();
+                repTimer.Interval = TimeSpan.FromMilliseconds(800);
+                repTimer.Tick += delegate
+                {
+                    repTimer.Stop();
+                    try { UpdateReport.MaybeShow(this, Version, AppendLog); } catch { }
+                };
+                repTimer.Start();
             }));
             // 液态玻璃活底：启动逐帧对齐循环（幂等；不再需要截屏/去抖/排除注册）
             Glass.Init(rootBorder);
@@ -2724,11 +2733,29 @@ namespace HugeLauncher.Ui
         // 发现新版本：气泡先问，同意后后台下载 → bat 接力自替换重启
         void OnUpdateFound(string newVer)
         {
-            ShowBubble("发现新版本 " + newVer + "（当前 " + Version + "）\n\n要现在更新吗？更新会自动下载、替换并重启启动器。", true,
+            var notes = ChangeLog.NotesFor(newVer);
+            var sb = new System.Text.StringBuilder();
+            sb.Append("发现新版本 ").Append(newVer).Append("（当前 ").Append(Version).Append("）");
+            if (notes.Count > 0)
+            {
+                sb.Append("\n\n这次改了什么：\n");
+                int max = Math.Min(4, notes.Count);
+                for (int i = 0; i < max; i++) sb.Append("· ").Append(notes[i]).Append('\n');
+                if (notes.Count > max) sb.Append("· 还有 ").Append(notes.Count - max).Append(" 条\n");
+            }
+            else
+            {
+                sb.Append("\n\n要现在更新吗？更新会自动下载、替换并重启启动器。");
+            }
+            sb.Append("\n要现在更新吗？");
+            ChangeLog.FetchAsync();
+
+            ShowBubble(sb.ToString(), true,
                 delegate(bool agree)
                 {
                     if (!agree) return;
                     ShowToast("正在下载新版本 " + newVer + " ...");
+                    UpdateReport.WritePending(Version, newVer, notes);
                     Updater.DownloadAndSwapAsync(null,
                         delegate(string err)
                         {
@@ -3118,10 +3145,10 @@ namespace HugeLauncher.Ui
             try
             {
                 string keep = userCombo.Text;
-                userCombo.ItemsSource = null;
                 userCombo.ItemsSource = AccountStore.All();
                 var sel = AccountStore.Selected();
-                userCombo.Text = sel != null ? sel.Name : keep;
+                if (sel != null) userCombo.SelectedItem = sel;   // 必须恢复选中：否则 Text 会被清空，LostFocus 再把用户名写空
+                else userCombo.Text = keep;
             }
             finally { refreshingAccounts = false; }
         }

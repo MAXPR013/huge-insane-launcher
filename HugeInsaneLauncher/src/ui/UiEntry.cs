@@ -3,6 +3,9 @@ namespace HugeLauncher.Ui
 {
     static class UiEntry
     {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern int GetSystemMetrics(int index);
+
         public static void Run()
         {
             HilLog.Init();
@@ -13,6 +16,22 @@ namespace HugeLauncher.Ui
             Splash.Step("正在读取配置…", 8);
 
             var app = new System.Windows.Application();
+
+            // 触屏 / 平板：输入框获得焦点时拉起系统屏幕键盘（无触摸设备时不受影响）
+            try
+            {
+                if (GetSystemMetrics(94) > 0)   // SM_MAXIMUMTOUCHES
+                {
+                    System.Windows.EventManager.RegisterClassHandler(
+                        typeof(System.Windows.Controls.TextBox),
+                        System.Windows.UIElement.GotKeyboardFocusEvent,
+                        new System.Windows.RoutedEventHandler(delegate(object s, System.Windows.RoutedEventArgs e)
+                        {
+                            try { System.Diagnostics.Process.Start("TabTip.exe"); } catch { }
+                        }));
+                }
+            }
+            catch { }
             // 启动器全局异常兜底：写日志 → 深色错误报告对话框
             app.DispatcherUnhandledException += delegate(object s, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
             {
