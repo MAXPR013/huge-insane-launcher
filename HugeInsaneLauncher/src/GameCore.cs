@@ -410,6 +410,7 @@ namespace HugeLauncher
             report(StepEvent.Done(1, true, null));
             if (assetFails != null && assetFails.Count > 0) { report(StepEvent.Done(2, false, assetFails[0])); throw new Exception("有 " + assetFails.Count + " 个资产下载失败: " + assetFails[0]); }
             report(StepEvent.Done(2, true, null));
+            if (NetStats.Cancel) throw new Exception("已取消");
 
             // 运行时
             report(StepEvent.Start(3, "下载 Java 运行时"));

@@ -1,8 +1,11 @@
+using System;
 // HugeLauncher.Ui - GUI 入口（Program.cs 的 GUI 分支调用）
 namespace HugeLauncher.Ui
 {
     static class UiEntry
     {
+        static string lastCrashSig;
+        static DateTime lastCrashAt;
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern int GetSystemMetrics(int index);
 
@@ -39,6 +42,11 @@ namespace HugeLauncher.Ui
             app.DispatcherUnhandledException += delegate(object s, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
             {
                 string detail = CrashReport.FormatException(e.Exception);
+                // 连环异常（比如渲染里每帧抛一次）不要堆出几十个弹窗
+                string sig = e.Exception.GetType().FullName + "|" + detail;
+                if (sig == lastCrashSig && (DateTime.Now - lastCrashAt).TotalSeconds < 5) return;
+                lastCrashSig = sig;
+                lastCrashAt = DateTime.Now;
                 HilLog.Write("未处理异常(UI): " + detail);
                 e.Handled = true;
                 try { new CrashDialog(detail, CrashReport.EnvironmentInfo()).ShowDialog(); } catch { }

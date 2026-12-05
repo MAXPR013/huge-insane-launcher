@@ -34,6 +34,11 @@ namespace HugeLauncher.Ui
 
         protected override void OnRender(DrawingContext dc)
         {
+            try { OnRenderCore(dc); } catch { }
+        }
+
+        void OnRenderCore(DrawingContext dc)
+        {
             double w = ActualWidth, h = ActualHeight;
             if (w <= 1 || h <= 1) return;
 
@@ -50,7 +55,7 @@ namespace HugeLauncher.Ui
             int offset = Capacity - samples.Count;
             var accent = ThemeManager.Accent;
             var line = new Pen(accent, 2);
-            line.Freeze();
+
 
             var geo = new StreamGeometry();
             using (var ctx = geo.Open())
@@ -66,7 +71,7 @@ namespace HugeLauncher.Ui
                 }
                 ctx.LineTo(new Point((offset + samples.Count - 1) * stepX, h), true, false);
             }
-            geo.Freeze();
+
 
             var fill = new LinearGradientBrush(
                 Color.FromArgb(120, ((SolidColorBrush)accent).Color.R, ((SolidColorBrush)accent).Color.G, ((SolidColorBrush)accent).Color.B),
@@ -86,7 +91,7 @@ namespace HugeLauncher.Ui
                     ctx.LineTo(new Point(x, y), true, false);
                 }
             }
-            lg.Freeze();
+
             dc.DrawGeometry(null, line, lg);
         }
     }

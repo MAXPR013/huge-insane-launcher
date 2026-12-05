@@ -123,7 +123,7 @@ namespace HugeLauncher.Ui
             {
                 item.Finished = true;
                 item.Failed = !success;
-                if (item.CancelRequested) item.Canceled = true;
+                if (item.CancelRequested) { item.Canceled = true; item.Failed = false; item.FailMessage = "已取消"; return; }
                 if (!success && !string.IsNullOrEmpty(message)) item.FailMessage = message;
             }
             Fire();
@@ -135,7 +135,9 @@ namespace HugeLauncher.Ui
             if (item == null || item.Finished) return;
             item.CancelRequested = true;
             item.Canceled = true;
-            NetStats.Cancel = true;   // 立即打断下载池
+            item.Finished = true;
+            item.FailMessage = "已取消";
+            NetStats.RaiseCancel();   // 打断下载池 + 杀掉安装器进程
             var a = item.CancelAction;
             if (a != null) { try { a(); } catch { } }
             Fire();
@@ -163,7 +165,7 @@ namespace HugeLauncher.Ui
                     files += (int)t.RemainingFiles;
                 }
             }
-            progress = n > 0 ? Math.Min(1, p / n) : (AnyFinishedAll() ? 1 : 1);
+            progress = n > 0 ? Math.Min(1, p / n) : (HasAnyTask() ? 1 : 0);
             mbps = m;
             remainingFiles = files;
 
@@ -181,7 +183,11 @@ namespace HugeLauncher.Ui
             if (n == 0) { netSpeed = 0; diskSpeed = 0; }
         }
 
-        static bool AnyFinishedAll() { return true; }
+        // 有没有任务（区分"一个任务都没有"和"任务全完成"）
+        static bool HasAnyTask()
+        {
+            lock (Tasks) return Tasks.Count > 0;
+        }
 
         public static long RemainingBytes()
         {

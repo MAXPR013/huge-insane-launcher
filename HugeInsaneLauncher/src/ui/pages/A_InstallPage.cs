@@ -24,6 +24,7 @@ namespace HugeLauncher.Ui.Pages
         ScrollViewer _confirmView;
         StackPanel _confirmPanel;
         readonly List<StickyCard> _sticky = new List<StickyCard>();
+        readonly Dictionary<string, Border> _groupCards = new Dictionary<string, Border>();   // 分组标题 → 卡片，供跳转
 
         // ---------- 版本列表数据 ----------
         bool _versionsLoaded;
@@ -228,6 +229,10 @@ namespace HugeLauncher.Ui.Pages
             var right = new StackPanel();
             right.Orientation = Orientation.Horizontal;
             right.VerticalAlignment = VerticalAlignment.Center;
+            AddJumpButton(right, "原版", "release");
+            AddJumpButton(right, "快照版", "snapshot");
+            AddJumpButton(right, "愚人节版", "fool");
+            AddJumpButton(right, "远古版", "old");
             var btnRefresh = new FlatButton("刷新");
             btnRefresh.SetPadding(new Thickness(14, 5, 14, 5));
             btnRefresh.Click += delegate
@@ -299,6 +304,7 @@ namespace HugeLauncher.Ui.Pages
         {
             _buildSeq++;   // 作废在飞的分批构建
             _sticky.Clear();   // 旧卡即将脱树，先断开引用
+            _groupCards.Clear();
             // 保留头部两张（标题卡 + 加载提示），重建分组卡
             while (_listPanel.Children.Count > 2) _listPanel.Children.RemoveAt(2);
             _rowByVersion.Clear();
@@ -410,10 +416,33 @@ namespace HugeLauncher.Ui.Pages
             return row;
         }
 
+        // 头部小按钮：点击滚到对应分组标题
+        void AddJumpButton(Panel host, string text, string key)
+        {
+            var b = new FlatButton(text);
+            b.SetPadding(new Thickness(11, 5, 11, 5));
+            b.Margin = new Thickness(0, 0, 6, 0);
+            b.Click += delegate { ScrollToGroup(key); };
+            host.Children.Add(b);
+        }
+
+        void ScrollToGroup(string key)
+        {
+            Border card;
+            if (!_groupCards.TryGetValue(key, out card) || card == null) return;
+            card.BringIntoView();
+            // 给吸顶标题留出位置，别让标题被盖住
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                try { _listView.ScrollToVerticalOffset(Math.Max(0, _listView.VerticalOffset - 56)); } catch { }
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
         Border BuildGroupCard(string title, string key, List<GameCore.VersionEntry> items)
         {
             StackPanel sp;
             var card = MakeCard(out sp);
+            if (!_groupCards.ContainsKey(key)) _groupCards[key] = card; else _groupCards[key] = card;
             card.Margin = new Thickness(16, 5, 16, 5);
             card.Padding = new Thickness(0);
             card.Child = null;

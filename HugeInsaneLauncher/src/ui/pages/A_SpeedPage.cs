@@ -14,7 +14,7 @@ namespace HugeLauncher.Ui.Pages
 {
     class PageDownloadSpeed : PageBase
     {
-        TextBlock _tbProgress, _tbSpeed, _tbDisk, _tbRemaining, _tbEta;
+        TextBlock _tbProgress, _tbSpeed, _tbRemaining, _tbEta;
         SpeedChart _chart;
         StackPanel _taskPanel;
         DispatcherTimer _timer;
@@ -41,12 +41,9 @@ namespace HugeLauncher.Ui.Pages
             _tbProgress = MakeValue("100 %", 28);
             left.Children.Add(_tbProgress);
             left.Children.Add(MakeSeparator());
-            left.Children.Add(MakeLabel("网络速度"));
+            left.Children.Add(MakeLabel("下载速度"));
             _tbSpeed = MakeValue("0.0 MB/s", 20);
             left.Children.Add(_tbSpeed);
-            left.Children.Add(MakeLabel("磁盘速度"));
-            _tbDisk = MakeValue("0.0 MB/s", 16);
-            left.Children.Add(_tbDisk);
             _chart = new SpeedChart();
             left.Children.Add(_chart);
             left.Children.Add(MakeSeparator());
@@ -165,8 +162,8 @@ namespace HugeLauncher.Ui.Pages
             TaskCenter.Overall(out p, out mbps, out remaining);
             _tbProgress.Text = ((int)Math.Floor(p * 100)) + " %";
             double net = TaskCenter.NetSpeed;
+            if (net < 0.05) net = TaskCenter.DiskSpeed;   // 网络还没起来时先用磁盘速度兜着
             _tbSpeed.Text = net.ToString("F1") + " MB/s";
-            _tbDisk.Text = TaskCenter.DiskSpeed.ToString("F1") + " MB/s";
             _tbRemaining.Text = remaining.ToString();
             _chart.Push(net);
             string eta = EtaText();
@@ -203,7 +200,7 @@ namespace HugeLauncher.Ui.Pages
         UIElement BuildTaskCard(DownloadTaskItem item)
         {
             string name, failMsg;
-            bool finished, failed;
+            bool finished, failed, canceled;
             double progress;
             var steps = new List<StepSnap>();
             lock (item)
@@ -211,6 +208,7 @@ namespace HugeLauncher.Ui.Pages
                 name = item.Name;
                 finished = item.Finished;
                 failed = item.Failed;
+                canceled = item.Canceled;
                 failMsg = item.FailMessage;
                 progress = item.Progress;
                 foreach (var s in item.Steps)
@@ -246,7 +244,8 @@ namespace HugeLauncher.Ui.Pages
             var tbState = new TextBlock();
             tbState.FontSize = 12;
             tbState.VerticalAlignment = VerticalAlignment.Center;
-            if (failed) { tbState.Text = "失败"; tbState.Foreground = Palette.B(Palette.Red); }
+            if (canceled) { tbState.Text = "已取消"; tbState.Foreground = Palette.B(Palette.Dim); }
+            else if (failed) { tbState.Text = "失败"; tbState.Foreground = Palette.B(Palette.Red); }
             else if (finished) { tbState.Text = "已完成"; tbState.Foreground = Palette.B(Palette.Green); }
             else { tbState.Text = ((int)Math.Floor(progress * 100)) + " %"; tbState.Foreground = ThemeManager.Accent; }
             Grid.SetColumn(tbState, 1);
@@ -259,7 +258,7 @@ namespace HugeLauncher.Ui.Pages
                 cancel.Height = 22;
                 cancel.CornerRadius = new CornerRadius(11);
                 cancel.Margin = new Thickness(8, 0, 0, 0);
-                cancel.Background = Palette.B(Palette.Dark);
+                cancel.Background = Brushes.Transparent;   // 只要一个 ×，不要深色衬底（透明才收得到点击）
                 cancel.Cursor = Cursors.Hand;
                 cancel.VerticalAlignment = VerticalAlignment.Center;
                 var x = new TextBlock();
@@ -269,6 +268,8 @@ namespace HugeLauncher.Ui.Pages
                 x.VerticalAlignment = VerticalAlignment.Center;
                 x.Foreground = Palette.B(Palette.Dim);
                 cancel.Child = x;
+                cancel.MouseEnter += delegate { x.Foreground = ThemeManager.Accent; };
+                cancel.MouseLeave += delegate { x.Foreground = Palette.B(Palette.Dim); };
                 cancel.MouseLeftButtonUp += delegate(object s2, MouseButtonEventArgs args)
                 {
                     args.Handled = true;   // 别触发卡片展开/收起

@@ -99,6 +99,8 @@ namespace HugeLauncher
 
         // ---------- 安装器方式（Forge / NeoForge 共用） ----------
 
+        internal static volatile System.Diagnostics.Process InstallerProc;
+
         static string RunInstaller(string installerUrl, string installerFile, string label, string brandRepo, Action<StepEvent> report)
         {
             report(StepEvent.Start(4, "下载 " + label + " 安装器与依赖库"));
@@ -136,12 +138,17 @@ namespace HugeLauncher
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
+            if (NetStats.Cancel) throw new Exception("已取消");
             var p = Process.Start(psi);
+            InstallerProc = p;
+            NetStats.CancelHook = delegate { try { if (InstallerProc != null && !InstallerProc.HasExited) InstallerProc.Kill(); } catch { } };
             string outLog = "";
             var tOut = p.StandardOutput.ReadToEndAsync();
             var tErr = p.StandardError.ReadToEndAsync();
             p.WaitForExit();
             outLog = tOut.Result + tErr.Result;
+            InstallerProc = null;
+            NetStats.CancelHook = null;
             File.WriteAllText(Path.Combine(Paths.StateDir, "installer.log"), outLog, new UTF8Encoding(false));
             try { File.Delete(jar); } catch { }
             if (p.ExitCode != 0)

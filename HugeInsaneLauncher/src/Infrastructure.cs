@@ -499,6 +499,13 @@ namespace HugeLauncher
     {
         public static long NetBytes, DiskBytes;
         public static volatile bool Cancel;
+        public static Action CancelHook;      // 取消时调用（比如杀掉正在跑的 Forge 安装器进程）
+        public static void RaiseCancel()
+        {
+            Cancel = true;
+            var h = CancelHook;
+            if (h != null) { try { h(); } catch { } }
+        }
         public static void Begin() { Cancel = false; Interlocked.Exchange(ref NetBytes, 0); Interlocked.Exchange(ref DiskBytes, 0); }
     }
 
