@@ -21,6 +21,7 @@ namespace HugeLauncher
         public static string CliLogFile;
         // 本地状态目录：日志/缓存/临时状态一律写这里，不写启动器所在的 U 盘。
         // U 盘随机小写极慢，交互时写日志会把卷拖到超时（真实卡死事故）。
+        public static string RootId;
         public static string StateDir;
         public static string CacheDir;
         public static string LogDir;
@@ -34,10 +35,14 @@ namespace HugeLauncher
             LauncherDir = Path.Combine(Root, "HugeInsaneLauncher");
             ConfigFile = Path.Combine(LauncherDir, "config.ini");
             CliLogFile = Path.Combine(LauncherDir, "cli.log");
-            StateDir = Path.Combine(
+            // 状态目录按「启动器所在路径」分开放：拷到别的目录就是另一份数据，
+            // 不会出现"换个位置打开却显示昨天的签到/上周的启动记录"。
+            string baseDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HugeInsaneLauncher");
+            RootId = RootIdOf(Root);
+            StateDir = Path.Combine(baseDir, RootId);
             CacheDir = Path.Combine(StateDir, "cache");
-            LogDir = Path.Combine(StateDir, "logs");
+            LogDir = Path.Combine(baseDir, "logs");      // 日志保持全局一份，方便排查
             try
             {
                 var di = new DriveInfo(Path.GetPathRoot(Root));
@@ -46,6 +51,22 @@ namespace HugeLauncher
             catch { Removable = false; }
             string lowIoEnv = Environment.GetEnvironmentVariable("HIL_LOW_IO");
             LowIo = lowIoEnv == "1" ? true : (lowIoEnv == "0" ? false : Removable);   // U 盘默认低 I/O，可用 HIL_LOW_IO=0 强制关掉
+        }
+
+        // 路径 → 稳定的短 ID（SHA1 前 10 位），同一个目录永远同一份状态
+        static string RootIdOf(string root)
+        {
+            try
+            {
+                using (var sha = System.Security.Cryptography.SHA1.Create())
+                {
+                    byte[] h = sha.ComputeHash(Encoding.UTF8.GetBytes((root ?? "").TrimEnd('\\').ToLowerInvariant()));
+                    var sb = new StringBuilder();
+                    for (int i = 0; i < 5; i++) sb.Append(h[i].ToString("x2"));
+                    return sb.ToString();
+                }
+            }
+            catch { return "default"; }
         }
 
         public static void EnsureDirs()
@@ -62,11 +83,45 @@ namespace HugeLauncher
             Directory.CreateDirectory(CacheDir);
             Directory.CreateDirectory(LogDir);
             MigrateState();
+            MigrateLegacyState();
             EnsureImages();
         }
 
         // 一次性迁移：老版本把日志/缓存/状态写在启动器目录（可能就是 U 盘）。
         // 新版统一搬到本地 %LOCALAPPDATA%；搬不动的留在原处也不影响使用。
+        // 26.12.3~26.12.11 用的是全局 StateDir：那批文件搬到当前路径专属目录（只搬一次）
+        static void MigrateLegacyState()
+        {
+            try
+            {
+                string legacy = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HugeInsaneLauncher");
+                if (string.Equals(legacy, StateDir, StringComparison.OrdinalIgnoreCase)) return;
+                string[] files = { "checkin.dat", "ideas.dat", "stats.dat", "dashboard.dat", "fun.dat" };
+                foreach (string f in files)
+                {
+                    string a = Path.Combine(legacy, f), b = Path.Combine(StateDir, f);
+                    if (File.Exists(a) && !File.Exists(b)) { try { File.Copy(a, b, false); } catch { } }
+                }
+                foreach (string d in new string[] { "cache", "update" })
+                {
+                    string a = Path.Combine(legacy, d), b = Path.Combine(StateDir, d);
+                    if (!Directory.Exists(a)) continue;
+                    try
+                    {
+                        Directory.CreateDirectory(b);
+                        foreach (string f in Directory.GetFiles(a))
+                        {
+                            string dst = Path.Combine(b, Path.GetFileName(f));
+                            if (!File.Exists(dst)) File.Copy(f, dst, false);
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
         static void MigrateState()
         {
             try

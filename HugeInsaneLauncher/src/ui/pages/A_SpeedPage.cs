@@ -145,7 +145,7 @@ namespace HugeLauncher.Ui.Pages
         string EtaText()
         {
             long rb = TaskCenter.RemainingBytes();
-            if (rb <= 0) return "0 秒";
+            if (rb <= 0) return TaskCenter.AnyActive() ? "计算中…" : "0 秒";
             double s = TaskCenter.EtaSeconds(rb);
             if (s < 0) return "--";
             if (s < 60) return ((int)s) + " 秒";
