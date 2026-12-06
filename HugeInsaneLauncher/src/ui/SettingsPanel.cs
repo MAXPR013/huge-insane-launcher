@@ -312,16 +312,40 @@ namespace HugeLauncher.Ui
 
             // ===== 瓦片三：网络诊断（只读测试，判断是镜像限速还是链路限速）=====
             var tileNet = AddTile("网络诊断", "setup:net");
-            var netDesc = MakeValueText("依次测「镜像 / 官方 / 官网」三个源各 5 秒，判断下载慢是被谁限的");
-            netDesc.TextWrapping = TextWrapping.Wrap;
-            netDesc.MaxWidth = 520;
-            tileNet.Children.Add(netDesc);
+
             var netBtnRow = new StackPanel();
             netBtnRow.Orientation = Orientation.Horizontal;
             netBtnRow.Margin = new Thickness(0, 8, 0, 0);
             var btnNetDiag = new FlatButton("开始检测");
             btnNetDiag.SetPadding(new Thickness(14, 6, 14, 6));
             netBtnRow.Children.Add(btnNetDiag);
+            // 说明收进"?"气泡：默认只留一个问号，别占版面
+            var qDot = new Border();
+            qDot.Width = 17;
+            qDot.Height = 17;
+            qDot.CornerRadius = new CornerRadius(9);
+            qDot.Margin = new Thickness(8, 0, 0, 0);
+            qDot.Background = Palette.B(Palette.GlassA(26));
+            qDot.BorderBrush = Palette.B(Palette.GlassA(80));
+            qDot.BorderThickness = new Thickness(1);
+            qDot.Cursor = Cursors.Hand;
+            qDot.VerticalAlignment = VerticalAlignment.Center;
+            var qText = new TextBlock();
+            qText.Text = "?";
+            qText.FontSize = 10.5;
+            qText.Foreground = Palette.B(Palette.GlassA(200));
+            qText.HorizontalAlignment = HorizontalAlignment.Center;
+            qText.VerticalAlignment = VerticalAlignment.Center;
+            qDot.Child = qText;
+            qDot.ToolTip = "依次测「BMCLAPI 镜像 / Mojang 官方 / HIL 官网」三个源各 5 秒。\n"
+                         + "· 前 2 秒快、后 2 秒掉到 35% 以下 = 疑似被限速；\n"
+                         + "· 只有镜像慢 = 镜像限流，建议切官方源；\n"
+                         + "· 三个都慢 = 链路或运营商限速，换网络/错峰。\n"
+                         + "结果会同时写进日志，方便反馈时排查。";
+            ToolTipService.SetShowDuration(qDot, 20000);
+            qDot.MouseEnter += delegate { qDot.Background = Palette.B(Palette.GlassA(64)); };
+            qDot.MouseLeave += delegate { qDot.Background = Palette.B(Palette.GlassA(26)); };
+            netBtnRow.Children.Add(qDot);
             tileNet.Children.Add(netBtnRow);
             var netOut = new StackPanel();
             netOut.Margin = new Thickness(0, 8, 0, 0);
@@ -819,16 +843,40 @@ namespace HugeLauncher.Ui
 
             // ===== 瓦片三：网络诊断（只读测试，判断是镜像限速还是链路限速）=====
             var tileNet = AddTile("网络诊断", "setup:net");
-            var netDesc = MakeValueText("依次测「镜像 / 官方 / 官网」三个源各 5 秒，判断下载慢是被谁限的");
-            netDesc.TextWrapping = TextWrapping.Wrap;
-            netDesc.MaxWidth = 520;
-            tileNet.Children.Add(netDesc);
+
             var netBtnRow = new StackPanel();
             netBtnRow.Orientation = Orientation.Horizontal;
             netBtnRow.Margin = new Thickness(0, 8, 0, 0);
             var btnNetDiag = new FlatButton("开始检测");
             btnNetDiag.SetPadding(new Thickness(14, 6, 14, 6));
             netBtnRow.Children.Add(btnNetDiag);
+            // 说明收进"?"气泡：默认只留一个问号，别占版面
+            var qDot = new Border();
+            qDot.Width = 17;
+            qDot.Height = 17;
+            qDot.CornerRadius = new CornerRadius(9);
+            qDot.Margin = new Thickness(8, 0, 0, 0);
+            qDot.Background = Palette.B(Palette.GlassA(26));
+            qDot.BorderBrush = Palette.B(Palette.GlassA(80));
+            qDot.BorderThickness = new Thickness(1);
+            qDot.Cursor = Cursors.Hand;
+            qDot.VerticalAlignment = VerticalAlignment.Center;
+            var qText = new TextBlock();
+            qText.Text = "?";
+            qText.FontSize = 10.5;
+            qText.Foreground = Palette.B(Palette.GlassA(200));
+            qText.HorizontalAlignment = HorizontalAlignment.Center;
+            qText.VerticalAlignment = VerticalAlignment.Center;
+            qDot.Child = qText;
+            qDot.ToolTip = "依次测「BMCLAPI 镜像 / Mojang 官方 / HIL 官网」三个源各 5 秒。\n"
+                         + "· 前 2 秒快、后 2 秒掉到 35% 以下 = 疑似被限速；\n"
+                         + "· 只有镜像慢 = 镜像限流，建议切官方源；\n"
+                         + "· 三个都慢 = 链路或运营商限速，换网络/错峰。\n"
+                         + "结果会同时写进日志，方便反馈时排查。";
+            ToolTipService.SetShowDuration(qDot, 20000);
+            qDot.MouseEnter += delegate { qDot.Background = Palette.B(Palette.GlassA(64)); };
+            qDot.MouseLeave += delegate { qDot.Background = Palette.B(Palette.GlassA(26)); };
+            netBtnRow.Children.Add(qDot);
             tileNet.Children.Add(netBtnRow);
             var netOut = new StackPanel();
             netOut.Margin = new Thickness(0, 8, 0, 0);
@@ -895,16 +943,40 @@ namespace HugeLauncher.Ui
                 apiKeyBox.Text = MaskKey(cfg.AiApiKey);
                 // ===== 瓦片三：网络诊断（只读测试，判断是镜像限速还是链路限速）=====
             var tileNet = AddTile("网络诊断", "setup:net");
-            var netDesc = MakeValueText("依次测「镜像 / 官方 / 官网」三个源各 5 秒，判断下载慢是被谁限的");
-            netDesc.TextWrapping = TextWrapping.Wrap;
-            netDesc.MaxWidth = 520;
-            tileNet.Children.Add(netDesc);
+
             var netBtnRow = new StackPanel();
             netBtnRow.Orientation = Orientation.Horizontal;
             netBtnRow.Margin = new Thickness(0, 8, 0, 0);
             var btnNetDiag = new FlatButton("开始检测");
             btnNetDiag.SetPadding(new Thickness(14, 6, 14, 6));
             netBtnRow.Children.Add(btnNetDiag);
+            // 说明收进"?"气泡：默认只留一个问号，别占版面
+            var qDot = new Border();
+            qDot.Width = 17;
+            qDot.Height = 17;
+            qDot.CornerRadius = new CornerRadius(9);
+            qDot.Margin = new Thickness(8, 0, 0, 0);
+            qDot.Background = Palette.B(Palette.GlassA(26));
+            qDot.BorderBrush = Palette.B(Palette.GlassA(80));
+            qDot.BorderThickness = new Thickness(1);
+            qDot.Cursor = Cursors.Hand;
+            qDot.VerticalAlignment = VerticalAlignment.Center;
+            var qText = new TextBlock();
+            qText.Text = "?";
+            qText.FontSize = 10.5;
+            qText.Foreground = Palette.B(Palette.GlassA(200));
+            qText.HorizontalAlignment = HorizontalAlignment.Center;
+            qText.VerticalAlignment = VerticalAlignment.Center;
+            qDot.Child = qText;
+            qDot.ToolTip = "依次测「BMCLAPI 镜像 / Mojang 官方 / HIL 官网」三个源各 5 秒。\n"
+                         + "· 前 2 秒快、后 2 秒掉到 35% 以下 = 疑似被限速；\n"
+                         + "· 只有镜像慢 = 镜像限流，建议切官方源；\n"
+                         + "· 三个都慢 = 链路或运营商限速，换网络/错峰。\n"
+                         + "结果会同时写进日志，方便反馈时排查。";
+            ToolTipService.SetShowDuration(qDot, 20000);
+            qDot.MouseEnter += delegate { qDot.Background = Palette.B(Palette.GlassA(64)); };
+            qDot.MouseLeave += delegate { qDot.Background = Palette.B(Palette.GlassA(26)); };
+            netBtnRow.Children.Add(qDot);
             tileNet.Children.Add(netBtnRow);
             var netOut = new StackPanel();
             netOut.Margin = new Thickness(0, 8, 0, 0);

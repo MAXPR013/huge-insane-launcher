@@ -160,6 +160,9 @@ namespace HugeLauncher
             int fail = 0; foreach (var r in list) if (r.Error.Length > 0) fail++;
             if (fail == 3) return "三个源都连不上：检查网络/代理是否可用";
             if (fail == 2) return "多数源连不上：本地网络大概率有问题";
+            if (m.Error.Length == 0 && o.Error.Length == 0 && m.Avg < 0.3 && o.Avg >= 0.8)
+                return "镜像基本不可用（平均 " + m.Avg.ToString("0.0") + "MB/s），官方源正常（平均 " +
+                       o.Avg.ToString("0.0") + "MB/s）：建议把下载切到官方源";
             var best = m.Avg >= o.Avg ? m : o;
             if (m.Throttled && o.Throttled)
                 return "镜像与官方都出现「前快后慢」：更像是链路/运营商在限速，不是源站问题";
