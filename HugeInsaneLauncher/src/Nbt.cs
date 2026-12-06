@@ -221,16 +221,35 @@ namespace HugeLauncher
             var list = new List<string[]>();
             try
             {
-                string saves = Path.Combine(Paths.McDir, "saves");
-                if (!Directory.Exists(saves)) return list;
-                foreach (string dir in Directory.GetDirectories(saves))
+                // 根目录 .minecraft/saves
+                AddSavesFrom(Path.Combine(Paths.McDir, "saves"), null, list);
+                // 实例目录 .minecraft/instances/<实例>/saves —— HIL 启动单个版本时 gameDir 就是实例目录，
+                // 单人存档会落在这里，只看根目录永远找不到
+                string instRoot = Paths.InstancesDir;
+                if (!string.IsNullOrEmpty(instRoot) && Directory.Exists(instRoot))
                 {
-                    string lv = Path.Combine(dir, "level.dat");
-                    if (File.Exists(lv)) list.Add(new string[] { Path.GetFileName(dir), lv });
+                    foreach (string inst in Directory.GetDirectories(instRoot))
+                        AddSavesFrom(Path.Combine(inst, "saves"), Path.GetFileName(inst), list);
                 }
             }
             catch { }
             return list;
         }
-    }
+
+        static void AddSavesFrom(string savesDir, string instance, List<string[]> list)
+        {
+            try
+            {
+                if (!Directory.Exists(savesDir)) return;
+                foreach (string dir in Directory.GetDirectories(savesDir))
+                {
+                    string lv = Path.Combine(dir, "level.dat");
+                    if (!File.Exists(lv)) continue;               // 存档文件夹也可能是备份/缓存
+                    string world = Path.GetFileName(dir);
+                    string label = string.IsNullOrEmpty(instance) ? world : instance + " / " + world;
+                    list.Add(new string[] { label, lv });
+                }
+            }
+            catch { }
+        }    }
 }

@@ -598,7 +598,7 @@ namespace HugeLauncher.Ui.Pages
                 var saves = Nbt.ListSaves();
                 if (saves.Count == 0)
                 {
-                    Toast("没找到存档（.minecraft/saves 里没有 level.dat）");
+                    Toast("没找到存档（.minecraft/saves 和 instances/*/saves 里都没有 level.dat）");
                     return;
                 }
                 var card = new Border();
