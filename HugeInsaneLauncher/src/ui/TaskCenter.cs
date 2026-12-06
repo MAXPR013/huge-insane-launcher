@@ -81,6 +81,7 @@ namespace HugeLauncher.Ui
         static long lastNet, lastDisk;
         static DateTime lastSample = DateTime.UtcNow;
         static double netSpeed, diskSpeed;
+        static readonly List<double> speedHist = new List<double>();   // 3 秒滑动平均，避免"30MB/s"的假象
 
         static void Fire()
         {
@@ -179,8 +180,14 @@ namespace HugeLauncher.Ui
                 if (netSpeed < 0) netSpeed = 0;
                 if (diskSpeed < 0) diskSpeed = 0;
                 lastNet = nb; lastDisk = db; lastSample = now;
+                speedHist.Add(netSpeed); if (speedHist.Count > 3) speedHist.RemoveAt(0);
             }
-            if (n == 0) { netSpeed = 0; diskSpeed = 0; }
+            if (n == 0) { netSpeed = 0; diskSpeed = 0; speedHist.Clear(); }
+            if (speedHist.Count > 0)
+            {
+                double sum = 0; foreach (double d in speedHist) sum += d;
+                netSpeed = sum / speedHist.Count;
+            }
         }
 
         // 有没有任务（区分"一个任务都没有"和"任务全完成"）

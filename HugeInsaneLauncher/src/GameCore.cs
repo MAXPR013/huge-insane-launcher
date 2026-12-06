@@ -396,7 +396,7 @@ namespace HugeLauncher
                 assetFails = new DownloadPool(atasks, delegate(long d, long t2, double mbps)
                 {
                     report(StepEvent.Prog(2, d, t2, mbps));
-                }).Run(48);
+                }).Run(24);
             }));
             assetThread.IsBackground = true;
             assetThread.Start();
@@ -404,7 +404,7 @@ namespace HugeLauncher
             var fails = new DownloadPool(tasks, delegate(long d, long t, double mbps)
             {
                 report(StepEvent.Prog(1, d, t, mbps));
-            }).Run(24);
+            }).Run(12);
             assetThread.Join();
             if (fails.Count > 0) { report(StepEvent.Done(1, false, fails[0])); throw new Exception("有 " + fails.Count + " 个库文件下载失败: " + fails[0]); }
             report(StepEvent.Done(1, true, null));

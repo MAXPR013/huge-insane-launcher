@@ -495,6 +495,52 @@ namespace HugeLauncher
     // ---------- 网络 ----------
 
     // 全局网络/磁盘速度统计 + 取消标志（下载池、任务中心共享）
+    // 全局连接闸门：worker×chunks 会成倍放大连接数（最多几百个），
+    // 前几秒跑满带宽后触发源站/代理限流，速度直接塌到 0.x 上不来。
+    // 这里把总并发压在 32 以内：稳定 15MB/s 比"30 秒 30MB/s 然后 1MB/s"好得多。
+    static class NetGate
+    {
+        public const int Max = 32;
+        static int used;
+        public static int Used { get { return used; } }
+        public static bool TryEnter(int timeoutMs)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                int cur = System.Threading.Interlocked.CompareExchange(ref used, 0, 0);
+                if (cur < Max && System.Threading.Interlocked.CompareExchange(ref used, cur + 1, cur) == cur) return true;
+                if (sw.ElapsedMilliseconds >= timeoutMs) return false;
+                System.Threading.Thread.Sleep(12);
+            }
+        }
+        public static void Leave() { System.Threading.Interlocked.Decrement(ref used); }
+    }
+
+    // 429/403 的 host 冷却：冷却期内优先换镜像，而不是全局降速
+    static class HostCool
+    {
+        static readonly Dictionary<string, DateTime> until = new Dictionary<string, DateTime>();
+        static readonly object sync = new object();
+        static string HostOf(string url)
+        {
+            try { return new Uri(url).Host; } catch { return url ?? ""; }
+        }
+        public static bool Cooling(string url)
+        {
+            lock (sync)
+            {
+                DateTime t;
+                if (!until.TryGetValue(HostOf(url), out t)) return false;
+                return DateTime.UtcNow < t;
+            }
+        }
+        public static void Block(string url, int seconds)
+        {
+            lock (sync) until[HostOf(url)] = DateTime.UtcNow.AddSeconds(seconds);
+        }
+    }
+
     static class NetStats
     {
         public static long NetBytes, DiskBytes;
@@ -583,7 +629,10 @@ namespace HugeLauncher
         {
             var resp = we.Response as HttpWebResponse;
             if (resp != null && ((int)resp.StatusCode == 429 || resp.StatusCode == HttpStatusCode.Forbidden))
+            {
+                try { HostCool.Block(resp.ResponseUri.AbsoluteUri, 30 + new Random().Next(0, 10)); } catch { }
                 DownloadPool.OnThrottled();
+            }
         }
 
         // 返回本次实际下载字节数（已存在跳过返?0，失败返?-1。
@@ -591,13 +640,24 @@ namespace HugeLauncher
         {
             if (NetStats.Cancel) return -1;
             if (Verify(t.Dest, t.Sha1, t.Size)) { ResumeClear(t); return 0; }
+            // 主源在冷却 → 临时和镜像互换（下次重试再换回来）
+            if (!string.IsNullOrEmpty(t.Mirror) && HostCool.Cooling(t.Url) && !HostCool.Cooling(t.Mirror))
+            {
+                string tmp = t.Url; t.Url = t.Mirror; t.Mirror = tmp;
+            }
+            bool gated = NetGate.TryEnter(4000);
             Directory.CreateDirectory(Path.GetDirectoryName(t.Dest));
             long r;
-            bool chunked = t.Size >= ChunkThreshold && ProbeRange(t.Url);
-            if (chunked)
-                r = DownloadChunked(t, bytesCallback);
-            else
-                r = DownloadStreamed(t, bytesCallback);
+            bool chunked = false;
+            try
+            {
+                chunked = t.Size >= ChunkThreshold && ProbeRange(t.Url);
+                if (chunked)
+                    r = DownloadChunked(t, bytesCallback);
+                else
+                    r = DownloadStreamed(t, bytesCallback);
+            }
+            finally { if (gated) NetGate.Leave(); }
             if (r < 0)
             {
                 // 分块下载保留现场（dest + .hilpart）供断点续传；整文件下载删掉残留的不完整文件，避免半截文件留盘
@@ -728,7 +788,9 @@ namespace HugeLauncher
             // 免得每个轮到镜像的分块都白跑一次完整请求。
             string mirror = t.Mirror;
             if (!string.IsNullOrEmpty(mirror) && !ProbeRange(mirror)) mirror = null;
-            int chunks = t.Size >= BigFileThreshold ? 8 : 4;
+            int chunks = t.Size >= 64L * 1024 * 1024 ? 8 : 4;
+            int room = NetGate.Max - NetGate.Used;          // 别把闸门之外的连接也铺满
+            if (room > 0 && chunks > room) chunks = Math.Max(1, room);
             long chunkLen = (t.Size + chunks - 1) / chunks;
             // 断点续传：有现场则跳过已下完的分块、半拉子分块从断点续（resumed 可能为全零）
             long[] resumed = ResumeLoad(t, chunks);
@@ -863,9 +925,54 @@ namespace HugeLauncher
             }
         }
 
+        volatile bool runDone;
+
+        // 监控：吞吐塌方自动降速 + 每 5 秒写一行遥测（谁在拖后腿，日志里能看出来）
+        void StartMonitor()
+        {
+            var th = new Thread(new ThreadStart(delegate
+            {
+                long last = NetStats.NetBytes;
+                double peak = 0; int lowStreak = 0; int tick = 0;
+                while (!runDone)
+                {
+                    Thread.Sleep(1000);
+                    if (runDone) break;
+                    long now = NetStats.NetBytes;
+                    double bps = (now - last) / 1048576.0;
+                    last = now;
+                    if (bps > peak) peak = bps;
+                    if (peak > 8 && bps < peak * 0.3) lowStreak++; else lowStreak = 0;
+                    if (lowStreak >= 3)
+                    {
+                        int cur = dynLimit;
+                        int next = Math.Max(8, cur / 2);
+                        if (next < cur) Interlocked.Exchange(ref dynLimit, next);
+                        lowStreak = 0;
+                        try { HilLog.Write("[下载] 吞吐塌方，降到 " + dynLimit + " 并发，暂停 2 秒再爬升（峰值 " + Math.Round(peak, 1) + "MB/s）"); } catch { }
+                        Thread.Sleep(2000);
+                    }
+                    if (++tick % 5 == 0)
+                    {
+                        try
+                        {
+                            HilLog.Write("[下载] 活跃=" + active + " 上限=" + dynLimit + " 闸门=" + NetGate.Used + "/" + NetGate.Max +
+                                         " 速率=" + Math.Round(bps, 1) + "MB/s 峰值=" + Math.Round(peak, 1) + "MB/s 待下=" +
+                                         (queue.Count) + " 失败=" + failures.Count);
+                        }
+                        catch { }
+                    }
+                }
+            }));
+            th.IsBackground = true;
+            th.Start();
+        }
+
         public List<string> Run(int workers)
         {
             maxWorkers = workers;
+            runDone = false;
+            StartMonitor();
             var threads = new List<Thread>();
             for (int i = 0; i < workers; i++)
             {
@@ -875,6 +982,7 @@ namespace HugeLauncher
                 threads.Add(th);
             }
             foreach (var th in threads) th.Join();
+            runDone = true;
             return failures;
         }
 
