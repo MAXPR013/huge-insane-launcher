@@ -343,8 +343,35 @@ namespace HugeLauncher.Ui
                          + "· 三个都慢 = 链路或运营商限速，换网络/错峰。\n"
                          + "结果会同时写进日志，方便反馈时排查。";
             ToolTipService.SetShowDuration(qDot, 20000);
+            // 点击也能看：弹一个气泡（悬停提示 + 点击弹层，两种都行）
+            var netPop = new System.Windows.Controls.Primitives.Popup();
+            netPop.PlacementTarget = qDot;
+            netPop.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+            netPop.StaysOpen = false;
+            netPop.AllowsTransparency = true;
+            var popCard = new Border();
+            popCard.MaxWidth = 420;
+            popCard.Padding = new Thickness(12, 10, 12, 10);
+            popCard.CornerRadius = new CornerRadius(10);
+            popCard.Background = Palette.B(Palette.Panel);
+            popCard.BorderBrush = Palette.B(Palette.Line);
+            popCard.BorderThickness = new Thickness(1);
+            var popText = new TextBlock();
+            popText.Text = (string)qDot.ToolTip;
+            popText.TextWrapping = TextWrapping.Wrap;
+            popText.FontSize = 12;
+            popText.Foreground = Palette.B(Palette.Text);
+            popCard.Child = popText;
+            netPop.Child = popCard;
             qDot.MouseEnter += delegate { qDot.Background = Palette.B(Palette.GlassA(64)); };
             qDot.MouseLeave += delegate { qDot.Background = Palette.B(Palette.GlassA(26)); };
+            qDot.MouseLeftButtonUp += delegate(object s3, MouseButtonEventArgs e3)
+            {
+                e3.Handled = true;
+                ToolTipService.SetIsEnabled(qDot, false);   // 点开时就别同时冒悬停提示
+                netPop.IsOpen = !netPop.IsOpen;
+                if (!netPop.IsOpen) ToolTipService.SetIsEnabled(qDot, true);
+            };
             netBtnRow.Children.Add(qDot);
             tileNet.Children.Add(netBtnRow);
             var netOut = new StackPanel();
@@ -841,83 +868,6 @@ namespace HugeLauncher.Ui
             };
             UpdateAiControlState();
 
-            // ===== 瓦片三：网络诊断（只读测试，判断是镜像限速还是链路限速）=====
-            var tileNet = AddTile("网络诊断", "setup:net");
-
-            var netBtnRow = new StackPanel();
-            netBtnRow.Orientation = Orientation.Horizontal;
-            netBtnRow.Margin = new Thickness(0, 8, 0, 0);
-            var btnNetDiag = new FlatButton("开始检测");
-            btnNetDiag.SetPadding(new Thickness(14, 6, 14, 6));
-            netBtnRow.Children.Add(btnNetDiag);
-            // 说明收进"?"气泡：默认只留一个问号，别占版面
-            var qDot = new Border();
-            qDot.Width = 17;
-            qDot.Height = 17;
-            qDot.CornerRadius = new CornerRadius(9);
-            qDot.Margin = new Thickness(8, 0, 0, 0);
-            qDot.Background = Palette.B(Palette.GlassA(26));
-            qDot.BorderBrush = Palette.B(Palette.GlassA(80));
-            qDot.BorderThickness = new Thickness(1);
-            qDot.Cursor = Cursors.Hand;
-            qDot.VerticalAlignment = VerticalAlignment.Center;
-            var qText = new TextBlock();
-            qText.Text = "?";
-            qText.FontSize = 10.5;
-            qText.Foreground = Palette.B(Palette.GlassA(200));
-            qText.HorizontalAlignment = HorizontalAlignment.Center;
-            qText.VerticalAlignment = VerticalAlignment.Center;
-            qDot.Child = qText;
-            qDot.ToolTip = "依次测「BMCLAPI 镜像 / Mojang 官方 / HIL 官网」三个源各 5 秒。\n"
-                         + "· 前 2 秒快、后 2 秒掉到 35% 以下 = 疑似被限速；\n"
-                         + "· 只有镜像慢 = 镜像限流，建议切官方源；\n"
-                         + "· 三个都慢 = 链路或运营商限速，换网络/错峰。\n"
-                         + "结果会同时写进日志，方便反馈时排查。";
-            ToolTipService.SetShowDuration(qDot, 20000);
-            qDot.MouseEnter += delegate { qDot.Background = Palette.B(Palette.GlassA(64)); };
-            qDot.MouseLeave += delegate { qDot.Background = Palette.B(Palette.GlassA(26)); };
-            netBtnRow.Children.Add(qDot);
-            tileNet.Children.Add(netBtnRow);
-            var netOut = new StackPanel();
-            netOut.Margin = new Thickness(0, 8, 0, 0);
-            tileNet.Children.Add(netOut);
-            btnNetDiag.Click += delegate
-            {
-                netOut.Children.Clear();
-                btnNetDiag.SetEnabled(false);
-                var running = MakeValueText("正在测速（约 15 秒）…");
-                netOut.Children.Add(running);
-                NetDiag.RunAsync(
-                    delegate(NetDiagResult r)
-                    {
-                        Dispatcher.BeginInvoke(new Action(delegate
-                        {
-                            var row = new TextBlock();
-                            row.FontSize = 12;
-                            row.Margin = new Thickness(0, 2, 0, 0);
-                            row.Foreground = Palette.B(r.Error.Length > 0 ? Palette.Red : Palette.Text);
-                            string state = r.Error.Length > 0 ? "失败：" + r.Error
-                                         : (r.Throttled ? "疑似被限速" : "正常");
-                            row.Text = r.Name + "　峰值 " + r.Peak.ToString("0.0") + " MB/s　平均 " +
-                                       r.Avg.ToString("0.0") + " MB/s　" + state;
-                            netOut.Children.Add(row);
-                        }));
-                    },
-                    delegate(List<NetDiagResult> all, string verdict)
-                    {
-                        Dispatcher.BeginInvoke(new Action(delegate
-                        {
-                            running.Visibility = Visibility.Collapsed;
-                            var v = MakeValueText(verdict);
-                            v.TextWrapping = TextWrapping.Wrap;
-                            v.MaxWidth = 520;
-                            v.Margin = new Thickness(0, 8, 0, 0);
-                            netOut.Children.Add(v);
-                            btnNetDiag.SetEnabled(true);
-                        }));
-                    });
-            };
-
             loading = false;
         }
 
@@ -941,83 +891,6 @@ namespace HugeLauncher.Ui
             {
                 loading = true;
                 apiKeyBox.Text = MaskKey(cfg.AiApiKey);
-                // ===== 瓦片三：网络诊断（只读测试，判断是镜像限速还是链路限速）=====
-            var tileNet = AddTile("网络诊断", "setup:net");
-
-            var netBtnRow = new StackPanel();
-            netBtnRow.Orientation = Orientation.Horizontal;
-            netBtnRow.Margin = new Thickness(0, 8, 0, 0);
-            var btnNetDiag = new FlatButton("开始检测");
-            btnNetDiag.SetPadding(new Thickness(14, 6, 14, 6));
-            netBtnRow.Children.Add(btnNetDiag);
-            // 说明收进"?"气泡：默认只留一个问号，别占版面
-            var qDot = new Border();
-            qDot.Width = 17;
-            qDot.Height = 17;
-            qDot.CornerRadius = new CornerRadius(9);
-            qDot.Margin = new Thickness(8, 0, 0, 0);
-            qDot.Background = Palette.B(Palette.GlassA(26));
-            qDot.BorderBrush = Palette.B(Palette.GlassA(80));
-            qDot.BorderThickness = new Thickness(1);
-            qDot.Cursor = Cursors.Hand;
-            qDot.VerticalAlignment = VerticalAlignment.Center;
-            var qText = new TextBlock();
-            qText.Text = "?";
-            qText.FontSize = 10.5;
-            qText.Foreground = Palette.B(Palette.GlassA(200));
-            qText.HorizontalAlignment = HorizontalAlignment.Center;
-            qText.VerticalAlignment = VerticalAlignment.Center;
-            qDot.Child = qText;
-            qDot.ToolTip = "依次测「BMCLAPI 镜像 / Mojang 官方 / HIL 官网」三个源各 5 秒。\n"
-                         + "· 前 2 秒快、后 2 秒掉到 35% 以下 = 疑似被限速；\n"
-                         + "· 只有镜像慢 = 镜像限流，建议切官方源；\n"
-                         + "· 三个都慢 = 链路或运营商限速，换网络/错峰。\n"
-                         + "结果会同时写进日志，方便反馈时排查。";
-            ToolTipService.SetShowDuration(qDot, 20000);
-            qDot.MouseEnter += delegate { qDot.Background = Palette.B(Palette.GlassA(64)); };
-            qDot.MouseLeave += delegate { qDot.Background = Palette.B(Palette.GlassA(26)); };
-            netBtnRow.Children.Add(qDot);
-            tileNet.Children.Add(netBtnRow);
-            var netOut = new StackPanel();
-            netOut.Margin = new Thickness(0, 8, 0, 0);
-            tileNet.Children.Add(netOut);
-            btnNetDiag.Click += delegate
-            {
-                netOut.Children.Clear();
-                btnNetDiag.SetEnabled(false);
-                var running = MakeValueText("正在测速（约 15 秒）…");
-                netOut.Children.Add(running);
-                NetDiag.RunAsync(
-                    delegate(NetDiagResult r)
-                    {
-                        Dispatcher.BeginInvoke(new Action(delegate
-                        {
-                            var row = new TextBlock();
-                            row.FontSize = 12;
-                            row.Margin = new Thickness(0, 2, 0, 0);
-                            row.Foreground = Palette.B(r.Error.Length > 0 ? Palette.Red : Palette.Text);
-                            string state = r.Error.Length > 0 ? "失败：" + r.Error
-                                         : (r.Throttled ? "疑似被限速" : "正常");
-                            row.Text = r.Name + "　峰值 " + r.Peak.ToString("0.0") + " MB/s　平均 " +
-                                       r.Avg.ToString("0.0") + " MB/s　" + state;
-                            netOut.Children.Add(row);
-                        }));
-                    },
-                    delegate(List<NetDiagResult> all, string verdict)
-                    {
-                        Dispatcher.BeginInvoke(new Action(delegate
-                        {
-                            running.Visibility = Visibility.Collapsed;
-                            var v = MakeValueText(verdict);
-                            v.TextWrapping = TextWrapping.Wrap;
-                            v.MaxWidth = 520;
-                            v.Margin = new Thickness(0, 8, 0, 0);
-                            netOut.Children.Add(v);
-                            btnNetDiag.SetEnabled(true);
-                        }));
-                    });
-            };
-
             loading = false;
             }
         }
