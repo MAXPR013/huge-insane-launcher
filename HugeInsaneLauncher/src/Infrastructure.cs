@@ -811,9 +811,13 @@ namespace HugeLauncher
                     {
                         var buf = new byte[81920];
                         int n;
+                        var softSw = System.Diagnostics.Stopwatch.StartNew();
                         while ((n = rs.Read(buf, 0, buf.Length)) > 0)
                         {
                             if (NetStats.Cancel) { bytes = -1; break; }
+                            // 单连接软上限 3MB/s：让流量"看起来温和"，避免触发链路限速
+                            if (softSw.Elapsed.TotalSeconds > 0.5 && bytes / softSw.Elapsed.TotalSeconds > 3.0 * 1024 * 1024)
+                                Thread.Sleep(15);
                             fs.Write(buf, 0, n);
                             sha.TransformBlock(buf, 0, n, null, 0); // 流式喂给 SHA1
                             bytes += n;
@@ -944,7 +948,7 @@ namespace HugeLauncher
         Action<long, long, double> progress; // done, total, MB/s
         int maxWorkers;                      // 本次 Run ?workers，作为动态上限的天花?
         // 自适应并发：全局动态上限（429/403 减半、最少 4；成功后每个文件 +1 缓慢回升）。
-        static int dynLimit = 64;
+        static int dynLimit = 6;    // 温和模式：起步 6 个连接，每秒 +1，最多 16，不追瞬时峰值
         static int active;                 // 当前活跃下载。
         static long lastThrottleTicks;     // 上次限流时间
 
@@ -962,7 +966,7 @@ namespace HugeLauncher
             while (true)
             {
                 int cur = dynLimit;
-                int next = Math.Max(16, cur / 2);   // 地板 16：失败再多也不许并发塌到个位数
+                int next = Math.Max(6, cur / 2);    // 地板 6：温和模式，失败也别塌到 1
                 if (Interlocked.CompareExchange(ref dynLimit, next, cur) == cur) return;
             }
         }
@@ -1006,6 +1010,12 @@ namespace HugeLauncher
                         lowStreak = 0;
                         try { HilLog.Write("[下载] 吞吐塌方，降到 " + dynLimit + " 并发，暂停 2 秒再爬升（峰值 " + Math.Round(peak, 1) + "MB/s）"); } catch { }
                         Thread.Sleep(2000);
+                    }
+                    // 温和爬升：每秒 +1，封顶 16（稳定 15 比 30 之后 1 好）
+                    if (dynLimit < 16 && dynLimit < maxWorkers)
+                    {
+                        int cur2 = dynLimit;
+                        if (Interlocked.CompareExchange(ref dynLimit, cur2 + 1, cur2) == cur2) { }
                     }
                     if (++tick % 5 == 0)
                     {

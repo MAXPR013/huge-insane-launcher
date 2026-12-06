@@ -310,6 +310,59 @@ namespace HugeLauncher.Ui
             tileGpu.Children.Add(gpuStatus);
             RefreshGpuStatus();
 
+            // ===== 瓦片三：网络诊断（只读测试，判断是镜像限速还是链路限速）=====
+            var tileNet = AddTile("网络诊断", "setup:net");
+            var netDesc = MakeValueText("依次测「镜像 / 官方 / 官网」三个源各 5 秒，判断下载慢是被谁限的");
+            netDesc.TextWrapping = TextWrapping.Wrap;
+            netDesc.MaxWidth = 520;
+            tileNet.Children.Add(netDesc);
+            var netBtnRow = new StackPanel();
+            netBtnRow.Orientation = Orientation.Horizontal;
+            netBtnRow.Margin = new Thickness(0, 8, 0, 0);
+            var btnNetDiag = new FlatButton("开始检测");
+            btnNetDiag.SetPadding(new Thickness(14, 6, 14, 6));
+            netBtnRow.Children.Add(btnNetDiag);
+            tileNet.Children.Add(netBtnRow);
+            var netOut = new StackPanel();
+            netOut.Margin = new Thickness(0, 8, 0, 0);
+            tileNet.Children.Add(netOut);
+            btnNetDiag.Click += delegate
+            {
+                netOut.Children.Clear();
+                btnNetDiag.SetEnabled(false);
+                var running = MakeValueText("正在测速（约 15 秒）…");
+                netOut.Children.Add(running);
+                NetDiag.RunAsync(
+                    delegate(NetDiagResult r)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            var row = new TextBlock();
+                            row.FontSize = 12;
+                            row.Margin = new Thickness(0, 2, 0, 0);
+                            row.Foreground = Palette.B(r.Error.Length > 0 ? Palette.Red : Palette.Text);
+                            string state = r.Error.Length > 0 ? "失败：" + r.Error
+                                         : (r.Throttled ? "疑似被限速" : "正常");
+                            row.Text = r.Name + "　峰值 " + r.Peak.ToString("0.0") + " MB/s　平均 " +
+                                       r.Avg.ToString("0.0") + " MB/s　" + state;
+                            netOut.Children.Add(row);
+                        }));
+                    },
+                    delegate(List<NetDiagResult> all, string verdict)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            running.Visibility = Visibility.Collapsed;
+                            var v = MakeValueText(verdict);
+                            v.TextWrapping = TextWrapping.Wrap;
+                            v.MaxWidth = 520;
+                            v.Margin = new Thickness(0, 8, 0, 0);
+                            netOut.Children.Add(v);
+                            btnNetDiag.SetEnabled(true);
+                        }));
+                    });
+            };
+
             loading = false;
             // H史 UiMap：内存滑条（set_memory 剧本 LookAt 目标）
             UiMap.Register("setup:memory", delegate { return memSlider; });
@@ -764,6 +817,59 @@ namespace HugeLauncher.Ui
             };
             UpdateAiControlState();
 
+            // ===== 瓦片三：网络诊断（只读测试，判断是镜像限速还是链路限速）=====
+            var tileNet = AddTile("网络诊断", "setup:net");
+            var netDesc = MakeValueText("依次测「镜像 / 官方 / 官网」三个源各 5 秒，判断下载慢是被谁限的");
+            netDesc.TextWrapping = TextWrapping.Wrap;
+            netDesc.MaxWidth = 520;
+            tileNet.Children.Add(netDesc);
+            var netBtnRow = new StackPanel();
+            netBtnRow.Orientation = Orientation.Horizontal;
+            netBtnRow.Margin = new Thickness(0, 8, 0, 0);
+            var btnNetDiag = new FlatButton("开始检测");
+            btnNetDiag.SetPadding(new Thickness(14, 6, 14, 6));
+            netBtnRow.Children.Add(btnNetDiag);
+            tileNet.Children.Add(netBtnRow);
+            var netOut = new StackPanel();
+            netOut.Margin = new Thickness(0, 8, 0, 0);
+            tileNet.Children.Add(netOut);
+            btnNetDiag.Click += delegate
+            {
+                netOut.Children.Clear();
+                btnNetDiag.SetEnabled(false);
+                var running = MakeValueText("正在测速（约 15 秒）…");
+                netOut.Children.Add(running);
+                NetDiag.RunAsync(
+                    delegate(NetDiagResult r)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            var row = new TextBlock();
+                            row.FontSize = 12;
+                            row.Margin = new Thickness(0, 2, 0, 0);
+                            row.Foreground = Palette.B(r.Error.Length > 0 ? Palette.Red : Palette.Text);
+                            string state = r.Error.Length > 0 ? "失败：" + r.Error
+                                         : (r.Throttled ? "疑似被限速" : "正常");
+                            row.Text = r.Name + "　峰值 " + r.Peak.ToString("0.0") + " MB/s　平均 " +
+                                       r.Avg.ToString("0.0") + " MB/s　" + state;
+                            netOut.Children.Add(row);
+                        }));
+                    },
+                    delegate(List<NetDiagResult> all, string verdict)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            running.Visibility = Visibility.Collapsed;
+                            var v = MakeValueText(verdict);
+                            v.TextWrapping = TextWrapping.Wrap;
+                            v.MaxWidth = 520;
+                            v.Margin = new Thickness(0, 8, 0, 0);
+                            netOut.Children.Add(v);
+                            btnNetDiag.SetEnabled(true);
+                        }));
+                    });
+            };
+
             loading = false;
         }
 
@@ -787,7 +893,60 @@ namespace HugeLauncher.Ui
             {
                 loading = true;
                 apiKeyBox.Text = MaskKey(cfg.AiApiKey);
-                loading = false;
+                // ===== 瓦片三：网络诊断（只读测试，判断是镜像限速还是链路限速）=====
+            var tileNet = AddTile("网络诊断", "setup:net");
+            var netDesc = MakeValueText("依次测「镜像 / 官方 / 官网」三个源各 5 秒，判断下载慢是被谁限的");
+            netDesc.TextWrapping = TextWrapping.Wrap;
+            netDesc.MaxWidth = 520;
+            tileNet.Children.Add(netDesc);
+            var netBtnRow = new StackPanel();
+            netBtnRow.Orientation = Orientation.Horizontal;
+            netBtnRow.Margin = new Thickness(0, 8, 0, 0);
+            var btnNetDiag = new FlatButton("开始检测");
+            btnNetDiag.SetPadding(new Thickness(14, 6, 14, 6));
+            netBtnRow.Children.Add(btnNetDiag);
+            tileNet.Children.Add(netBtnRow);
+            var netOut = new StackPanel();
+            netOut.Margin = new Thickness(0, 8, 0, 0);
+            tileNet.Children.Add(netOut);
+            btnNetDiag.Click += delegate
+            {
+                netOut.Children.Clear();
+                btnNetDiag.SetEnabled(false);
+                var running = MakeValueText("正在测速（约 15 秒）…");
+                netOut.Children.Add(running);
+                NetDiag.RunAsync(
+                    delegate(NetDiagResult r)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            var row = new TextBlock();
+                            row.FontSize = 12;
+                            row.Margin = new Thickness(0, 2, 0, 0);
+                            row.Foreground = Palette.B(r.Error.Length > 0 ? Palette.Red : Palette.Text);
+                            string state = r.Error.Length > 0 ? "失败：" + r.Error
+                                         : (r.Throttled ? "疑似被限速" : "正常");
+                            row.Text = r.Name + "　峰值 " + r.Peak.ToString("0.0") + " MB/s　平均 " +
+                                       r.Avg.ToString("0.0") + " MB/s　" + state;
+                            netOut.Children.Add(row);
+                        }));
+                    },
+                    delegate(List<NetDiagResult> all, string verdict)
+                    {
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            running.Visibility = Visibility.Collapsed;
+                            var v = MakeValueText(verdict);
+                            v.TextWrapping = TextWrapping.Wrap;
+                            v.MaxWidth = 520;
+                            v.Margin = new Thickness(0, 8, 0, 0);
+                            netOut.Children.Add(v);
+                            btnNetDiag.SetEnabled(true);
+                        }));
+                    });
+            };
+
+            loading = false;
             }
         }
 
