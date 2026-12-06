@@ -666,6 +666,25 @@ namespace HugeLauncher
             return true;
         }
 
+        // 只读 1 字节就断开：用来测"谁先出第一个字节"，代价极小
+        public static long TimeToFirstByte(string url, int timeoutMs)
+        {
+            try
+            {
+                var req = NewRequest(url);
+                req.Timeout = timeoutMs;
+                req.ReadWriteTimeout = timeoutMs;
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                using (var resp = req.GetResponse())
+                using (var rs = resp.GetResponseStream())
+                {
+                    var one = new byte[1];
+                    rs.Read(one, 0, 1);
+                }
+                return sw.ElapsedMilliseconds;
+            }
+            catch { return -1; }
+        }
         const long ChunkThreshold = 2L * 1024 * 1024;    // >=2MB 尝试分块下载
         const long BigFileThreshold = 16L * 1024 * 1024; // >=16MB ?8 。
         const int MaxAttempts = 4;                       // 每文?每分块最大尝试次。

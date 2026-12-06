@@ -52,14 +52,36 @@ namespace HugeLauncher
                 ?? Swap(url, "https://launcher.mojang.com/", B);
         }
 
-        // 小文件任务改主源为 BMCLAPI，官方原 URL 降为兜底镜像（引擎自动换源/分摊）
+        // 开局实测一次首字节：谁快谁当主源。写死任何一边都会在一半环境里更差
+        static int raceWinner;   // 0=未测 1=官方快 2=BMCLAPI快
+        static void RaceSources(string officialUrl)
+        {
+            string bm = BmclOf(officialUrl);
+            if (string.IsNullOrEmpty(officialUrl) || bm == null) { raceWinner = 1; return; }
+            long a = Net.TimeToFirstByte(officialUrl, 4000);
+            long b = Net.TimeToFirstByte(bm, 4000);
+            if (b < 0) raceWinner = 1;
+            else if (a < 0) raceWinner = 2;
+            else raceWinner = b < a ? 2 : 1;
+            try { HilLog.Write("[下载] 源测速: 官方 " + a + "ms / BMCLAPI " + b + "ms → 主源=" + (raceWinner == 2 ? "BMCLAPI" : "官方")); } catch { }
+        }
+
+        // 小文件任务按测速结果决定主源，另一边作兜底镜像（引擎自动换源/分摊）
         public static void PreferMirror(DownloadTask t)
         {
             if (t == null || string.IsNullOrEmpty(t.Url)) return;
             string bm = BmclOf(t.Url);
             if (bm == null) return;
-            t.Mirror = t.Url;
-            t.Url = bm;
+            if (raceWinner == 0) RaceSources(t.Url);
+            if (raceWinner == 2)
+            {
+                t.Mirror = t.Url;   // BMCLAPI 主，官方兜底
+                t.Url = bm;
+            }
+            else
+            {
+                t.Mirror = bm;      // 官方主，BMCLAPI 兜底（仍保留换源能力）
+            }
         }
 
         // JSON 元数据：镜像优先，失败回退官方

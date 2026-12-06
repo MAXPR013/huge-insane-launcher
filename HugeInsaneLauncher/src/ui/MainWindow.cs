@@ -19,7 +19,7 @@ namespace HugeLauncher.Ui
     {
         const string BrandName = "Huge Insane Launcher";
         // 版本号规则：年份.月份.该月第几个版本（当月首个省略末项，第二个为 1）
-        public const string Version = "26.12.19";
+        public const string Version = "26.12.20";
         public const string Channel = "Release";   // 渠道徽章：Alpha/Beta/Release
 
         Config cfg;
@@ -3071,10 +3071,14 @@ namespace HugeLauncher.Ui
                         MessageBox.Show(this, "启动失败：" + msg, BrandName, MessageBoxButton.OK, MessageBoxImage.Error);
                     }));
                 }
-                Dispatcher.BeginInvoke(new Action(delegate
+                finally
                 {
-                    btnLaunch.SetEnabled(true);
-                }));
+                    // 预检取消用的是 return，写在 catch 之后的恢复永远执行不到 —— 必须放 finally
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        btnLaunch.SetEnabled(true);
+                    }));
+                }
             }));
             th.IsBackground = true;
             th.Start();

@@ -576,7 +576,11 @@ namespace HugeLauncher.Ui.Pages
 
             dialog.Child = stack;
             UpdatePrimary();
-            if (stage == 2 && pendingType == "microsoft" && msFlowId == null) BeginMicrosoftLogin();
+            if (stage == 2 && pendingType == "microsoft")
+            {
+                if (primaryBtn != null) primaryBtn.Visibility = Visibility.Collapsed;   // 设备码是自动的，不需要再点"登录"
+                if (msFlowId == null) BeginMicrosoftLogin();
+            }
         }
 
         void UpdatePrimary()

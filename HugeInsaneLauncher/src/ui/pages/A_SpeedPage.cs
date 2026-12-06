@@ -19,7 +19,9 @@ namespace HugeLauncher.Ui.Pages
         StackPanel _taskPanel;
         DispatcherTimer _timer;
         bool _active;
-        bool _refreshPending;   // Changed 风暴合并：已有挂起的刷新就不再排队
+        bool _refreshPending;
+        bool _dirty;                 // 只置脏，重绘交给每秒定时器（Changed 每秒可能几百次）
+        int _lastTaskCount = -1;   // Changed 风暴合并：已有挂起的刷新就不再排队
         Dictionary<DownloadTaskItem, bool> _expandOverride = new Dictionary<DownloadTaskItem, bool>();
 
         public PageDownloadSpeed()
@@ -80,7 +82,12 @@ namespace HugeLauncher.Ui.Pages
 
             _timer = new DispatcherTimer();
             _timer.Interval = TimeSpan.FromSeconds(1);
-            _timer.Tick += delegate { Refresh(); };
+            _timer.Tick += delegate
+            {
+                if (!_active || !_dirty) return;     // 静止页面不做事
+                _dirty = false;
+                Refresh();
+            };
         }
 
         static TextBlock MakeLabel(string text)
@@ -120,6 +127,8 @@ namespace HugeLauncher.Ui.Pages
             // 同页重进会再进 OnEnter 而没有先 OnLeave，先退订再订阅保证幂等
             TaskCenter.Changed -= OnTasksChanged;
             TaskCenter.Changed += OnTasksChanged;
+            _lastTaskCount = -1;
+            _dirty = true;
             _timer.Start();
             Refresh();
         }
@@ -133,12 +142,15 @@ namespace HugeLauncher.Ui.Pages
 
         void OnTasksChanged()
         {
-            if (!_active || _refreshPending) return;
-            _refreshPending = true;
+            if (!_active) return;
+            _dirty = true;
+            int now;
+            lock (TaskCenter.Tasks) now = TaskCenter.Tasks.Count;
+            if (now == _lastTaskCount) return;       // 数量没变：交给每秒定时器合并刷新
+            _lastTaskCount = now;
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(delegate
             {
-                _refreshPending = false;
-                if (_active) Refresh();
+                if (_active) { _dirty = false; Refresh(); }
             }));
         }
 
