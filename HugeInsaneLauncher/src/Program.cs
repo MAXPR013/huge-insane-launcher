@@ -46,7 +46,9 @@ namespace HugeLauncher
             // 旧格式加载器版本统一改名为 <mc>-<loader>-<ver>（GUI/CLI 共用；无事发生时为零开销）
             try
             {
-                var migrated = GameCore.MigrateLoaderVersionIds();
+                int repaired = GameCore.RepairInstances();
+        if (repaired > 0) HilLog.Write("[实例] 修复了 " + repaired + " 个改名后失效的实例引用");
+        var migrated = GameCore.MigrateLoaderVersionIds();
                 if (migrated.Count > 0)
                 {
                     var c0 = Config.Load();

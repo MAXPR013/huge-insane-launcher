@@ -217,12 +217,24 @@ namespace HugeLauncher
             v.HasJar = v.JarPath != null;
             if (!v.HasJar) v.Note = "缺少 client.jar";
 
-            // 3) 加载器识别
+            // 3) 加载器识别：先看名字，名字里没有就翻 json 的 libraries（HMCL 的整合包名常常不含 fabric）
             string lower = (v.Id + " " + folder).ToLowerInvariant();
             if (lower.Contains("neoforge")) v.Loader = "NeoForge";
             else if (lower.Contains("forge")) v.Loader = "Forge";
             else if (lower.Contains("quilt")) v.Loader = "Quilt";
             else if (lower.Contains("fabric")) v.Loader = "Fabric";
+            if (string.IsNullOrEmpty(v.Loader) && v.HasJson)
+            {
+                try
+                {
+                    string jl = File.ReadAllText(v.JsonPath).ToLowerInvariant();
+                    if (jl.Contains("neoforge")) v.Loader = "NeoForge";
+                    else if (jl.Contains("fabric-loader") || jl.Contains("fabricmc")) v.Loader = "Fabric";
+                    else if (jl.Contains("quilt-loader")) v.Loader = "Quilt";
+                    else if (jl.Contains("forge")) v.Loader = "Forge";
+                }
+                catch { }
+            }
             return v;
         }
 
@@ -281,7 +293,52 @@ namespace HugeLauncher
                 }
             }
             catch { }
+
+            // HMCL 开了版本隔离时，mods/saves/config 都在 versions/<id>/.minecraft 下。
+            // 以前 CopyDir 直接跳过这个目录，导致"导入后没有 Mod、没有存档"。
+            try
+            {
+                string nested = Path.Combine(v.Dir, ".minecraft");
+                if (Directory.Exists(nested))
+                {
+                    string instDir = Paths.InstanceDir(newId);
+                    Directory.CreateDirectory(instDir);
+                    CopyMerge(nested, instDir, log);
+                    if (log != null) log("合并版本隔离内容（Mod/存档/配置）到实例目录");
+                }
+            }
+            catch (Exception ex) { if (log != null) log("合并实例内容失败: " + ex.Message); }
+
+            // 写实例元数据：告诉 HIL「这个实例用哪个版本 id 启动」
+            try
+            {
+                string instDir = Paths.InstanceDir(newId);
+                Directory.CreateDirectory(instDir);
+                File.WriteAllText(Path.Combine(instDir, "hil-instance.txt"), newId, new UTF8Encoding(false));
+            }
+            catch { }
             return target;
+        }
+
+        // 合并复制：同名文件已存在时保留目标（别覆盖用户现有数据）
+        static void CopyMerge(string from, string to, Action<string> log)
+        {
+            Directory.CreateDirectory(to);
+            foreach (string f in Directory.GetFiles(from))
+            {
+                string ext = Path.GetExtension(f).ToLowerInvariant();
+                if (ext == ".tmp" || ext == ".part") continue;
+                string dst = Path.Combine(to, Path.GetFileName(f));
+                if (File.Exists(dst)) continue;
+                try { File.Copy(f, dst, false); }
+                catch (Exception ex) { if (log != null) log("跳过 " + Path.GetFileName(f) + "：" + ex.Message); }
+            }
+            foreach (string d in Directory.GetDirectories(from))
+            {
+                string name = Path.GetFileName(d);
+                if (string.Equals(name, "logs", StringComparison.OrdinalIgnoreCase)) continue;
+                CopyMerge(d, Path.Combine(to, name), log);
+            }
         }
 
         static void CopyDir(string from, string to, Action<string> log)

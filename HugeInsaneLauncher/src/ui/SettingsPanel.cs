@@ -868,6 +868,77 @@ namespace HugeLauncher.Ui
             };
             UpdateAiControlState();
 
+            // ===== 瓦片：存储与位置 =====
+            var tileStore = AddTile("存储与位置", "setup:storage");
+            tileStore.Children.Add(MakeValueText("启动器目录"));
+            var rowRoot = MakePathRow(Paths.Root);
+            tileStore.Children.Add(rowRoot);
+            tileStore.Children.Add(MakeValueText("游戏目录（.minecraft）"));
+            tileStore.Children.Add(MakePathRow(Paths.McDir));
+            tileStore.Children.Add(MakeValueText("状态与缓存（不写 U 盘）"));
+            tileStore.Children.Add(MakePathRow(Paths.StateDir));
+            tileStore.Children.Add(MakeValueText("日志目录"));
+            tileStore.Children.Add(MakePathRow(Paths.LogDir));
+
+            foreach (string hint in StorageTools.EnvironmentHints())
+            {
+                var h = MakeValueText("· " + hint);
+                h.TextWrapping = TextWrapping.Wrap;
+                h.MaxWidth = 560;
+                h.Margin = new Thickness(0, 6, 0, 0);
+                h.Foreground = Palette.B(Palette.Red);
+                tileStore.Children.Add(h);
+            }
+
+            var cleanRow = new StackPanel();
+            cleanRow.Orientation = Orientation.Horizontal;
+            cleanRow.Margin = new Thickness(0, 10, 0, 0);
+            var btnCleanCache = new FlatButton("清理缓存（" + StorageTools.Human(StorageTools.DirSize(Paths.CacheDir)) + "）");
+            btnCleanCache.SetFontSize(12);
+            btnCleanCache.SetPadding(new Thickness(12, 5, 12, 5));
+            btnCleanCache.SetCornerRadius(new CornerRadius(6));
+            btnCleanCache.Margin = new Thickness(0, 0, 8, 0);
+            btnCleanCache.Click += delegate
+            {
+                long freed = StorageTools.CleanDir(Paths.CacheDir);
+                btnCleanCache.Text = "清理缓存（" + StorageTools.Human(StorageTools.DirSize(Paths.CacheDir)) + "）";
+                Toast("已清理 " + StorageTools.Human(freed));
+            };
+            cleanRow.Children.Add(btnCleanCache);
+            var btnCleanLogs = new FlatButton("清理日志（" + StorageTools.Human(StorageTools.DirSize(Paths.LogDir)) + "）");
+            btnCleanLogs.SetFontSize(12);
+            btnCleanLogs.SetPadding(new Thickness(12, 5, 12, 5));
+            btnCleanLogs.SetCornerRadius(new CornerRadius(6));
+            btnCleanLogs.Click += delegate
+            {
+                long freed = StorageTools.CleanDir(Paths.LogDir);
+                btnCleanLogs.Text = "清理日志（" + StorageTools.Human(StorageTools.DirSize(Paths.LogDir)) + "）";
+                Toast("已清理 " + StorageTools.Human(freed));
+            };
+            cleanRow.Children.Add(btnCleanLogs);
+            tileStore.Children.Add(cleanRow);
+
+            // ===== 瓦片：还原点（放最下面）=====
+            var tileBak = AddTile("还原点", "setup:backup");
+            tileBak.Children.Add(MakeValueText("备份 config.ini / accounts.json / 签到与布局等状态；保留最近 5 个"));
+            var bakRow = new StackPanel();
+            bakRow.Orientation = Orientation.Horizontal;
+            bakRow.Margin = new Thickness(0, 8, 0, 0);
+            var btnBak = new FlatButton("创建还原点");
+            btnBak.SetFontSize(12);
+            btnBak.SetPadding(new Thickness(12, 5, 12, 5));
+            btnBak.SetCornerRadius(new CornerRadius(6));
+            btnBak.SetColors(ThemeManager.CurrentColor, Palette.Lighten(ThemeManager.CurrentColor, 0.12), Palette.Dark, Palette.Dark);
+            btnBak.Click += delegate
+            {
+                string p2 = StorageTools.CreateBackup("manual");
+                Toast(p2 == null ? "创建还原点失败" : "已创建还原点：" + System.IO.Path.GetFileName(p2));
+                RefreshBackupList(tileBak);
+            };
+            bakRow.Children.Add(btnBak);
+            tileBak.Children.Add(bakRow);
+            RefreshBackupList(tileBak);
+
             loading = false;
         }
 
@@ -1025,6 +1096,86 @@ namespace HugeLauncher.Ui
                 bool on = swatchNames[i] == ThemeManager.CurrentName;
                 swatches[i].Stroke = on ? Palette.B(Palette.Text) : new SolidColorBrush(Colors.Transparent);
             }
+        }
+        // 路径行：文本 + 打开 + 复制
+        StackPanel MakePathRow(string path)
+        {
+            var row = new StackPanel();
+            row.Orientation = Orientation.Horizontal;
+            row.Margin = new Thickness(0, 2, 0, 4);
+            var tb = MakeValueText(path);
+            tb.FontSize = 11;
+            tb.TextTrimming = TextTrimming.CharacterEllipsis;
+            tb.MaxWidth = 380;
+            tb.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(tb);
+            var open = new FlatButton("打开");
+            open.SetFontSize(11);
+            open.SetPadding(new Thickness(10, 3, 10, 3));
+            open.SetCornerRadius(new CornerRadius(5));
+            open.Margin = new Thickness(8, 0, 0, 0);
+            open.Click += delegate { try { System.Diagnostics.Process.Start("explorer.exe", "\"" + path + "\""); } catch { } };
+            row.Children.Add(open);
+            var copy = new FlatButton("复制");
+            copy.SetFontSize(11);
+            copy.SetPadding(new Thickness(10, 3, 10, 3));
+            copy.SetCornerRadius(new CornerRadius(5));
+            copy.Margin = new Thickness(6, 0, 0, 0);
+            copy.Click += delegate { try { Clipboard.SetText(path); Toast("路径已复制"); } catch { } };
+            row.Children.Add(copy);
+            return row;
+        }
+
+        void RefreshBackupList(Panel host)
+        {
+            // 移除旧的列表（按 Tag 标记）
+            for (int i = host.Children.Count - 1; i >= 0; i--)
+            {
+                var b = host.Children[i] as Border;
+                if (b != null && (b.Tag as string) == "baklist") host.Children.RemoveAt(i);
+            }
+            var list = new StackPanel();
+            var wrap = new Border();
+            wrap.Tag = "baklist";
+            wrap.Margin = new Thickness(0, 8, 0, 0);
+            wrap.Child = list;
+            var items = StorageTools.ListBackups();
+            if (items.Count == 0)
+            {
+                var none = MakeValueText("还没有还原点");
+                none.FontSize = 11;
+                list.Children.Add(none);
+            }
+            foreach (string f in items)
+            {
+                var row = new StackPanel();
+                row.Orientation = Orientation.Horizontal;
+                row.Margin = new Thickness(0, 2, 0, 0);
+                var name = System.IO.Path.GetFileNameWithoutExtension(f);
+                var tb = MakeValueText(name);
+                tb.FontSize = 11;
+                tb.VerticalAlignment = VerticalAlignment.Center;
+                row.Children.Add(tb);
+                var btn = new FlatButton("恢复");
+                btn.SetFontSize(11);
+                btn.SetPadding(new Thickness(10, 3, 10, 3));
+                btn.SetCornerRadius(new CornerRadius(5));
+                btn.Margin = new Thickness(10, 0, 0, 0);
+                btn.Click += delegate
+                {
+                    string err = StorageTools.Restore(f);
+                    Toast(err == null ? "已恢复（当前状态已自动备份）" : "恢复失败：" + err);
+                    RefreshBackupList(host);
+                };
+                row.Children.Add(btn);
+                list.Children.Add(row);
+            }
+            host.Children.Add(wrap);
+        }
+
+        void Toast(string text)
+        {
+            try { HugeLauncher.Ui.Pages.PageBase.Toast(text); } catch { }
         }
     }
 }

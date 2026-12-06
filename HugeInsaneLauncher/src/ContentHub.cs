@@ -345,7 +345,7 @@ namespace HugeLauncher
             if (Notices.Count == 0)
             {
                 var n = new NoticeItem();
-                n.Title = "HIL " + HugeLauncher.Ui.MainWindow.Version + " 已发布：下载管理改版、取消按钮生效、更新进度窗口";
+                n.Title = "HIL " + HugeLauncher.Ui.MainWindow.Version + " 已发布：导入带 Mod 与存档、存储与位置面板、还原点";
                 n.Date = "本次更新";
                 Notices.Add(n);
             }

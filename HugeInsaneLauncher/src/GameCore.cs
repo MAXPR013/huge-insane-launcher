@@ -199,6 +199,56 @@ namespace HugeLauncher
             return id.TrimEnd('#');
         }
 
+        // 实例目录被手动改名后自愈：以文件夹名为准，修版本 json/jar 名与 hil-instance.txt
+        public static int RepairInstances()
+        {
+            int fixedN = 0;
+            try
+            {
+                string instRoot = Paths.InstancesDir;
+                if (!Directory.Exists(instRoot)) return 0;
+                foreach (string dir in Directory.GetDirectories(instRoot))
+                {
+                    string name = Path.GetFileName(dir);
+                    string meta = Path.Combine(dir, "hil-instance.txt");
+                    string id = name;
+                    try { if (File.Exists(meta)) { string m = File.ReadAllText(meta).Trim(); if (m.Length > 0) id = m; } } catch { }
+                    if (File.Exists(Path.Combine(Paths.VersionsDir, id, id + ".json"))) continue;
+
+                    string cand = Path.Combine(Paths.VersionsDir, name);
+                    if (!Directory.Exists(cand)) continue;
+                    // 版本文件夹可能已改名，但里面的 json/jar 还是旧名字
+                    string json = Path.Combine(cand, name + ".json");
+                    if (!File.Exists(json))
+                    {
+                        string[] js = Directory.GetFiles(cand, "*.json");
+                        if (js.Length == 0) continue;
+                        try { File.Move(js[0], json); } catch { continue; }
+                    }
+                    string jar = Path.Combine(cand, name + ".jar");
+                    if (!File.Exists(jar))
+                    {
+                        string[] js2 = Directory.GetFiles(cand, "*.jar");
+                        if (js2.Length > 0 && Path.GetFileNameWithoutExtension(js2[0]) != name)
+                            try { File.Move(js2[0], jar); } catch { }
+                    }
+                    try
+                    {
+                        var d = Json.Parse(File.ReadAllText(json));
+                        if (d != null && Json.Str(d, "id") != name)
+                        {
+                            d["id"] = name;
+                            File.WriteAllText(json, new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(d), new UTF8Encoding(false));
+                        }
+                    }
+                    catch { }
+                    try { File.WriteAllText(meta, name, new UTF8Encoding(false)); } catch { }
+                    fixedN++;
+                }
+            }
+            catch { }
+            return fixedN;
+        }
         // ---------- 旧格式加载器版本迁移 ----------
 
         // 把旧格式加载器版本统一改名为 <mc>-<loader>-<加载器版本>：

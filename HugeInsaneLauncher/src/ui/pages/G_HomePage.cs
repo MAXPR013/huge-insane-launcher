@@ -566,7 +566,7 @@ namespace HugeLauncher.Ui.Pages
             var g = new Grid();
             g.ColumnDefinitions.Add(UiHelpers.StarCol());
             g.ColumnDefinitions.Add(UiHelpers.AutoCol());
-            string noticeText = "26.12.5 已发布：下载管理改版 · 进度不再提前 100% · 取消与托盘 · 原版安装提速";
+            string noticeText = "26.12.21 已发布：导入整合包会带上 Mod 与存档 · 设置新增存储与位置 / 还原点 · 引导默认纵向";
             string noticeDate = "本次更新";
             if (ContentHub.Notices.Count > 0)
             {

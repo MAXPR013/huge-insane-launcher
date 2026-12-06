@@ -326,7 +326,7 @@ namespace HugeLauncher
         public bool AiAnim = true;              // H史拟人动画（ACTING 演戏开关）
         public bool LiquidGlass = true;         // 液态玻璃（兼容旧字段；true=流光。
         public string Skin = "liquid";          // liquid=流光 / frost=霜面 / solid=素底
-        public string Layout = "classic";       // classic=经典横排 / vertical=纵向舞台
+        public string Layout = "vertical";       // classic=经典横排 / vertical=纵向舞台
         public bool GcBoost = true;             // JVM GC 优化参数（治卡顿，默认开。
         public string ModrinthMirror = "";      // Modrinth 反代基址（空=官方直连。
         public bool FloatBallOn = true;         // 桌面悬浮球（H?下载/服务?极简面板。

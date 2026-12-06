@@ -15,7 +15,7 @@ namespace HugeLauncher.Ui
 {
     static class Onboarding
     {
-        public const int Steps = 7;
+        public const int Steps = 8;
 
         // go(step) 切步；finish() 标记完成；openMigrate()/openDownload() 跳到对应页
         public static UIElement Build(Config cfg, int step, Action<int> go, Action finish,
@@ -114,9 +114,9 @@ namespace HugeLauncher.Ui
             {
                 if (step == Steps - 1) { finish(); return; }
                 // 导航那一步：先落到下一步再重建界面，让新导航立刻生效且引导停在第 4 步
-                if (step == 2)
+                if (step == 3)
                 {
-                    cfg.OnboardStep = 3;
+                    cfg.OnboardStep = 4;
                     try { cfg.Save(); } catch { }
                     HugeLauncher.Ui.Pages.PageBase.RequestNavRefresh();
                     return;
@@ -130,10 +130,11 @@ namespace HugeLauncher.Ui
             {
                 case 0: BuildWelcome(cfg, body); break;
                 case 1: BuildLayoutChoice(cfg, body); break;
-                case 2: BuildNavChoice(cfg, body); break;
-                case 3: BuildWhereIsGame(body, openMigrate); break;
-                case 4: BuildInstall(body, openDownload); break;
-                case 5: BuildLogin(cfg, body, go); break;
+                case 2: BuildDataLocation(body); break;
+                case 3: BuildNavChoice(cfg, body); break;
+                case 4: BuildWhereIsGame(body, openMigrate); break;
+                case 5: BuildInstall(body, openDownload); break;
+                case 6: BuildLogin(cfg, body, go); break;
                 default: BuildDone(body); break;
             }
             return layer;
@@ -406,6 +407,50 @@ namespace HugeLauncher.Ui
             return g;
         }
         // ===== 第 2 步：游戏在哪（扫描其他启动器） =====
+        // 第三页：数据放在哪里（只讲清楚，不逼用户改；改的地方在设置里）
+        static void BuildDataLocation(StackPanel body)
+        {
+            Title(body, "数据放在哪里");
+            Desc(body, "启动器只把「不认识的文件」写进你自己的用户目录，不会乱丢在 C 盘根目录。");
+
+            string[][] rows = new string[][]
+            {
+                new string[] { "启动器目录", Paths.Root },
+                new string[] { "游戏目录", Paths.McDir },
+                new string[] { "状态与缓存", Paths.StateDir },
+                new string[] { "日志", Paths.LogDir },
+            };
+            foreach (string[] r in rows)
+            {
+                var lbl = new TextBlock();
+                lbl.Text = r[0];
+                lbl.FontSize = 11;
+                lbl.Margin = new Thickness(0, 8, 0, 1);
+                lbl.Foreground = Palette.B(Palette.Dim);
+                body.Children.Add(lbl);
+                var val = new TextBlock();
+                val.Text = r[1];
+                val.FontSize = 11.5;
+                val.TextWrapping = TextWrapping.Wrap;
+                val.Foreground = Palette.B(Palette.Text);
+                body.Children.Add(val);
+            }
+
+            var tips = new System.Collections.Generic.List<string>();
+            tips.AddRange(StorageTools.EnvironmentHints());
+            foreach (string hint in tips)
+            {
+                var h = new TextBlock();
+                h.Text = "· " + hint;
+                h.FontSize = 11.5;
+                h.TextWrapping = TextWrapping.Wrap;
+                h.Margin = new Thickness(0, 8, 0, 0);
+                h.Foreground = Palette.B(Palette.Red);
+                body.Children.Add(h);
+            }
+
+            Desc(body, "以后想改位置或清理缓存：设置 → 启动器设置 → 存储与位置；改坏还能在「还原点」里回滚。");
+        }
         static void BuildWhereIsGame(StackPanel body, Action openMigrate)
         {
             Title(body, "你的游戏文件在哪？");
