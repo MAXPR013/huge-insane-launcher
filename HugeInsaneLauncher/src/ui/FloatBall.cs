@@ -837,7 +837,7 @@ namespace HugeLauncher.Ui
                 if (!force && (DateTime.Now - lastDlUi).TotalMilliseconds < 150) return;
                 lastDlUi = DateTime.Now;
                 dlName.Text = active > 1 ? name + " 等 " + active + " 项" : name;
-                dlPct.Text = ((int)(p * 100)).ToString() + "%  " + m.ToString("0.0") + " MB/s";
+                dlPct.Text = ((int)(p * 100)).ToString() + "%  " + UiHelpers.SpeedText(m);
                 double tw = dlTrack.ActualWidth;
                 if (tw > 0) dlFill.Width = tw * Math.Max(0, Math.Min(1, p));
             }

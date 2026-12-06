@@ -394,8 +394,8 @@ namespace HugeLauncher.Ui
                             row.Foreground = Palette.B(r.Error.Length > 0 ? Palette.Red : Palette.Text);
                             string state = r.Error.Length > 0 ? "失败：" + r.Error
                                          : (r.Throttled ? "疑似被限速" : "正常");
-                            row.Text = r.Name + "　峰值 " + r.Peak.ToString("0.0") + " MB/s　平均 " +
-                                       r.Avg.ToString("0.0") + " MB/s　" + state;
+                            row.Text = r.Name + "　峰值 " + UiHelpers.SpeedText(r.Peak) + "　平均 " +
+                                       UiHelpers.SpeedText(r.Avg) + "　" + state;
                             netOut.Children.Add(row);
                         }));
                     },

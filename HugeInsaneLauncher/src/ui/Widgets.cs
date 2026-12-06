@@ -164,6 +164,19 @@ namespace HugeLauncher.Ui
     // 布局小助手
     static class UiHelpers
     {
+        // 速度自动换单位：B/s → KB/s → MB/s，别让小速度显示成 0.0 MB/s（看着像卡死）
+        public static string SpeedText(double mbPerSec)
+        {
+            if (double.IsNaN(mbPerSec) || double.IsInfinity(mbPerSec) || mbPerSec < 0) mbPerSec = 0;
+            double bytes = mbPerSec * 1048576.0;
+            if (bytes >= 1048576.0) return mbPerSec.ToString("0.0") + " MB/s";
+            if (bytes >= 1024.0)
+            {
+                double kb = bytes / 1024.0;
+                return (kb >= 100 ? kb.ToString("0") : kb.ToString("0.0")) + " KB/s";
+            }
+            return ((int)Math.Round(bytes)) + " B/s";
+        }
         public static RowDefinition AutoRow() { return new RowDefinition { Height = GridLength.Auto }; }
         public static RowDefinition StarRow() { return new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }; }
         public static ColumnDefinition AutoCol() { return new ColumnDefinition { Width = GridLength.Auto }; }

@@ -42,7 +42,7 @@ namespace HugeLauncher.Ui.Pages
             left.Children.Add(_tbProgress);
             left.Children.Add(MakeSeparator());
             left.Children.Add(MakeLabel("下载速度"));
-            _tbSpeed = MakeValue("0.0 MB/s", 20);
+            _tbSpeed = MakeValue("0 B/s", 20);
             left.Children.Add(_tbSpeed);
             _chart = new SpeedChart();
             left.Children.Add(_chart);
@@ -163,7 +163,7 @@ namespace HugeLauncher.Ui.Pages
             _tbProgress.Text = ((int)Math.Floor(p * 100)) + " %";
             double net = TaskCenter.NetSpeed;
             if (net < 0.05) net = TaskCenter.DiskSpeed;   // 网络还没起来时先用磁盘速度兜着
-            _tbSpeed.Text = net.ToString("F1") + " MB/s";
+            _tbSpeed.Text = UiHelpers.SpeedText(net);
             _tbRemaining.Text = remaining.ToString();
             _chart.Push(net);
             string eta = EtaText();
@@ -346,7 +346,7 @@ namespace HugeLauncher.Ui.Pages
                     break;
                 case 1:
                     string txt = "进行中 " + s.Cur + "/" + (s.Total > 0 ? s.Total.ToString() : "?");
-                    if (s.Mbps > 0) txt += " · " + s.Mbps.ToString("F1") + " MB/s";
+                    if (s.Mbps > 0) txt += " · " + UiHelpers.SpeedText(s.Mbps);
                     state.Text = txt;
                     state.Foreground = ThemeManager.Accent;
                     break;

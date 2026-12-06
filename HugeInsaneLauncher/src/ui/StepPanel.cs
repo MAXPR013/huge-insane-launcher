@@ -127,7 +127,7 @@ namespace HugeLauncher.Ui
                         {
                             r.Bar.IsIndeterminate = false;
                             AnimateBar(r, 100.0 * e.Current / e.Total);
-                            r.Stats.Text = e.Current + "/" + e.Total + "  " + e.MbPerSec.ToString("F1") + " MB/s";
+                            r.Stats.Text = e.Current + "/" + e.Total + "  " + UiHelpers.SpeedText(e.MbPerSec);
                         }
                         else
                         {
