@@ -566,7 +566,7 @@ namespace HugeLauncher.Ui.Pages
             var g = new Grid();
             g.ColumnDefinitions.Add(UiHelpers.StarCol());
             g.ColumnDefinitions.Add(UiHelpers.AutoCol());
-            string noticeText = "26.12.21 已发布：导入整合包会带上 Mod 与存档 · 设置新增存储与位置 / 还原点 · 引导默认纵向";
+            string noticeText = "26.12.22 已发布：还原点可恢复主题、按钮跟随主题色、官网反馈支持 zip 附件";
             string noticeDate = "本次更新";
             if (ContentHub.Notices.Count > 0)
             {

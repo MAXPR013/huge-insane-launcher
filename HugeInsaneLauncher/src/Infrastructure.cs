@@ -370,6 +370,22 @@ namespace HugeLauncher
 
         static string JoinCsv(List<string> l) { return string.Join(",", l.ToArray()); }
 
+        // 从磁盘重新读一遍并覆盖到当前实例（还原点恢复后用，避免内存旧值再写回去）
+        public void ReloadFromDisk()
+        {
+            try
+            {
+                var c = Load();
+                if (c == null) return;
+                var fields = typeof(Config).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+                foreach (var f in fields)
+                {
+                    if (f.IsLiteral || f.IsInitOnly) continue;
+                    f.SetValue(this, f.GetValue(c));
+                }
+            }
+            catch { }
+        }
         public static Config Load()
         {
             var c = new Config();

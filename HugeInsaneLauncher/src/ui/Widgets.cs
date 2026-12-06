@@ -505,6 +505,22 @@ namespace HugeLauncher.Ui
             }
         }
 
+        // 跟随主题色：主题一变就重算底色/悬停色（别在构建时把 CurrentColor 拍成快照）
+        public void FollowAccent()
+        {
+            ApplyAccent();
+            ThemeManager.ColorChanged += delegate
+            {
+                ApplyAccent();
+            };
+        }
+
+        void ApplyAccent()
+        {
+            Color c = ThemeManager.CurrentColor;
+            bool lightFg = Palette.Light;
+            AnimateColors(c, Palette.Lighten(c, 0.14), lightFg ? Colors.Black : Colors.White, lightFg ? Colors.Black : Colors.White, 300);
+        }
         public void SetBorder(Color c)
         {
             customBorder = c;   // 存下来：玻璃脸重建（含模式切换）时也要用
@@ -657,6 +673,20 @@ namespace HugeLauncher.Ui
 
         public MiniCheckBox()
         {
+            // 主题换色时开关也要跟着变（轨道色是构建时算的，不刷新就一直停在旧颜色）
+            ThemeManager.ColorChanged += delegate
+            {
+                try
+                {
+                    if (SwitchMode && trackBrush != null) RefreshTrackColor(false);
+                    if (box != null)
+                    {
+                        tick.Foreground = ThemeManager.Accent;
+                        box.BorderBrush = isChecked ? ThemeManager.Accent : Palette.B(Palette.Line);
+                    }
+                }
+                catch { }
+            };
             knobSpring = new Spring(0) { Stiffness = 260, Damping = 13.5 };
             knobSizeSpring = new Spring(1) { Stiffness = 320, Damping = 13 };
             BuildFace();

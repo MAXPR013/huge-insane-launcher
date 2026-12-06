@@ -130,13 +130,33 @@ namespace HugeLauncher
             return list;
         }
 
+        // 恢复前的自动备份：固定路径、每次覆盖、不出现在用户列表里
+        public static void CreateAutoBackup()
+        {
+            try
+            {
+                string dir = Path.Combine(BackupDir, ".auto");
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, "pre-restore.zip");
+                if (File.Exists(path)) File.Delete(path);
+                using (var fs = new FileStream(path, FileMode.Create))
+                using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
+                {
+                    AddIfExists(zip, Paths.ConfigFile, "config.ini");
+                    AddIfExists(zip, Path.Combine(Paths.LauncherDir, "accounts.json"), "accounts.json");
+                    foreach (string f in StateFiles)
+                        AddIfExists(zip, Path.Combine(Paths.StateDir, f), f);
+                }
+            }
+            catch { }
+        }
         public static string Restore(string zipPath)
         {
             try
             {
                 if (!File.Exists(zipPath)) return "还原点不存在";
-                // 先把当前状态备份一份，恢复本身也能反悔
-                CreateBackup("before-restore");
+                // 先把当前状态备份一份（固定文件名、覆盖、不进列表），恢复本身也能反悔
+                CreateAutoBackup();
                 using (var zip = ZipFile.OpenRead(zipPath))
                 {
                     foreach (var e in zip.Entries)

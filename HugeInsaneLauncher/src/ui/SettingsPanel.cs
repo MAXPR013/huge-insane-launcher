@@ -928,7 +928,7 @@ namespace HugeLauncher.Ui
             btnBak.SetFontSize(12);
             btnBak.SetPadding(new Thickness(12, 5, 12, 5));
             btnBak.SetCornerRadius(new CornerRadius(6));
-            btnBak.SetColors(ThemeManager.CurrentColor, Palette.Lighten(ThemeManager.CurrentColor, 0.12), Palette.Dark, Palette.Dark);
+            btnBak.FollowAccent();
             btnBak.Click += delegate
             {
                 string p2 = StorageTools.CreateBackup("manual");
@@ -1164,7 +1164,12 @@ namespace HugeLauncher.Ui
                 btn.Click += delegate
                 {
                     string err = StorageTools.Restore(f);
-                    Toast(err == null ? "已恢复（当前状态已自动备份）" : "恢复失败：" + err);
+                    if (err != null) { Toast("恢复失败：" + err); return; }
+                    // 磁盘恢复了，内存也要重新加载，否则下一次 Save 会把文件覆盖回去
+                    try { cfg.ReloadFromDisk(); } catch { }
+                    try { ThemeManager.ApplyTheme(cfg.Theme); } catch { }
+                    try { ThemeManager.ApplySkin(cfg.Skin); } catch { }
+                    Toast("已恢复，主题与设置已重新加载");
                     RefreshBackupList(host);
                 };
                 row.Children.Add(btn);

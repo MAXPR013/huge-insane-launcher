@@ -404,6 +404,13 @@
   .fb-card textarea:focus,.fb-card input[type=text]:focus{border-color:rgba(79,143,223,.6)}
   .fb-card .btn{margin-top:14px;padding:9px 24px;font-size:13.5px}
   .fb-card .btn[disabled]{opacity:.55;cursor:default;transform:none}
+  /* 崩溃报告：文件选择做成按钮样式的 label */
+  .fb-file{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:8px 14px;
+    border-radius:10px;border:1px dashed rgba(255,255,255,.22);cursor:pointer;
+    font-size:12.5px;color:var(--dim2);transition:border-color .18s,color .18s,background .18s}
+  .fb-file:hover{border-color:rgba(79,143,223,.6);color:var(--text);background:rgba(79,143,223,.08)}
+  .fb-file input[type=file]{display:none}
+  .fb-file.has-file{border-style:solid;border-color:rgba(79,143,223,.55);color:var(--text)}
   .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 
   /* ========== 收尾 + 页脚 ========== */
@@ -657,7 +664,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
       <span>GitHub</span>
     </a>
-    <a class="btn nav-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.21-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+    <a class="btn nav-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.22-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
   </div>
 </header>
 
@@ -667,13 +674,13 @@
   <h1 class="rv">Huge Insane Launcher</h1>
   <p class="sub rv">单文件 3.4 MB，双击即玩的 Minecraft 启动器</p>
   <div class="cta-row rv">
-    <a class="btn hero-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.21-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+    <a class="btn hero-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.22-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
     <a class="more-link" href="#highlights">看看亮点 &gt;</a>
   </div>
   <p class="reassure rv">免费 · 免安装 · 离线可玩 · Windows</p>
   <div class="hero-shot rv">
     <img src="screenshot.jpg" alt="HIL 主界面截图">
-    <span class="ver-badge">26.12.21 Release</span>
+    <span class="ver-badge">26.12.22 Release</span>
   </div>
   <div class="numbers rv">
     <div class="n"><b>3.4 MB</b><span>单文件体积</span></div>
@@ -849,10 +856,19 @@
   <div class="fb-grid">
     <div class="fb-card rv">
       <h3><svg class="gi" aria-hidden="true"><use href="#i-bug"/></svg>提交 Bug</h3>
-      <p class="tip">崩溃了请先在启动器里导出错误报告，再把报告内容粘贴到下面。</p>
-      <form class="fb-form" data-subject="HIL Bug 反馈">
+      <p class="tip">崩溃了请在启动器里导出错误报告，然后把 zip 直接选到下面（≤5MB）；更大的请用启动器内「一键反馈」。</p>
+      <form class="fb-form" data-subject="HIL Bug 反馈" data-native="1" action="https://formsubmit.co/max_volc@163.com" method="POST" enctype="multipart/form-data" target="fb_sink">
+        <input type="hidden" name="_subject" value="HIL Bug 反馈">
+        <input type="hidden" name="_next" value="https://hugeinsane.pages.dev/?sent=1#feedback">
+        <input type="hidden" name="_template" value="table">
+        <input type="hidden" name="_captcha" value="false">
         <input class="hp" type="text" name="botcheck" tabindex="-1" autocomplete="off">
         <textarea name="message" required placeholder="发生了什么？怎么操作的？（如有崩溃报告请粘贴在这里）"></textarea>
+        <label class="fb-file" title="崩溃报告一般是 hil-report-*.zip">
+          <input type="file" name="file" accept=".zip,.txt,.log,.json">
+          <svg class="gi" aria-hidden="true" style="width:16px;height:16px"><use href="#i-download"/></svg>
+          <span>选择崩溃报告（zip，可选，≤10MB）</span>
+        </label>
         <input type="text" name="contact" placeholder="联系方式（选填，方便我找你确认细节）">
         <button class="btn" type="submit">发送</button>
       </form>
@@ -873,7 +889,7 @@
 <!-- ================= 收尾 ================= -->
 <section id="final">
   <h2 class="rv">现在，轮到你了。</h2>
-  <a class="btn rv" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.21-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载 HIL 26.12.21 Release</a>
+  <a class="btn rv" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.22-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载 HIL 26.12.22 Release</a>
   <p class="rv">3.4 MB · Windows · 若浏览器提示「保留此文件」请选择保留</p>
 </section>
 
@@ -1065,30 +1081,81 @@
     });
   });
 
+  /* 选择文件后把标签文字换成文件名 */
+  $$(".fb-file input[type=file]").forEach(function(inp){
+    inp.addEventListener("change", function(){
+      var wrap = inp.closest(".fb-file");
+      var span = wrap ? wrap.querySelector("span") : null;
+      if (!span) return;
+      var fl = inp.files && inp.files[0];
+      if (!fl){ wrap.classList.remove("has-file"); span.textContent = "选择崩溃报告（zip，可选，≤10MB）"; return; }
+      wrap.classList.add("has-file");
+      span.textContent = fl.name + "（" + Math.max(1, Math.round(fl.size/1024)) + " KB）";
+    });
+  });
   /* ---------- 反馈表单（Web3Forms） ---------- */
   $$(".fb-form").forEach(function(f){
     f.addEventListener("submit", function(e){
+      if (f.dataset.native === "1"){
+        // 附件必须走浏览器原生表单提交（AJAX 那套 FormSubmit 不带文件），目标指向隐藏 iframe，页面不跳
+        var b0 = f.querySelector("button[type=submit]");
+        if (b0){ b0.disabled = true; b0.textContent = "发送中…"; setTimeout(function(){ b0.disabled = false; b0.textContent = "发送"; }, 4000); }
+        toast("正在发送（含附件）…");
+        return;
+      }
       e.preventDefault();
       if (f.botcheck.value) return;   // 蜜罐：机器人填了就静默丢弃
       if (!f.message.value.trim()){ toast("先写点内容再发送吧"); return; }
       if (ACCESS_KEY === "YOUR_WEB3FORMS_KEY"){ toast("反馈通道即将开放，敬请期待"); return; }
       var btn = f.querySelector("button[type=submit]");
+      var fileInput = f.querySelector("input[type=file]");
+      var file = fileInput && fileInput.files && fileInput.files[0];
+      var maxBytes = f.dataset.endpoint === "formsubmit" ? 10 * 1024 * 1024 : 5 * 1024 * 1024;
+      if (file && file.size > maxBytes){
+        toast("文件太大（上限 " + Math.round(maxBytes/1024/1024) + "MB）：请用启动器内「一键反馈」，或传网盘后把链接贴进来");
+        return;
+      }
       btn.disabled = true; btn.textContent = "发送中…";
-      fetch("https://api.web3forms.com/submit", {
-        method:"POST",
-        headers:{"Content-Type":"application/json", "Accept":"application/json"},
-        body:JSON.stringify({
-          access_key:ACCESS_KEY,
-          subject:f.dataset.subject,
-          from_name:"HIL 官网",
-          message:f.message.value,
-          contact:f.contact.value || "（未留）"
-        })
-      }).then(function(r){ return r.json(); }).then(function(d){
-        if (d.success){ toast("已送达，感谢反馈！"); f.reset(); }
-        else { toast("发送失败，请稍后再试"); }
-      }).catch(function(){ toast("网络异常，请稍后再试"); })
-      .then(function(){ btn.disabled = false; btn.textContent = "发送"; });
+      var done = function(ok, msg){
+        if (ok){
+          toast(msg || "已送达，感谢反馈！"); f.reset();
+          var lb = f.querySelector(".fb-file");
+          if (lb){ lb.classList.remove("has-file"); var sp = lb.querySelector("span"); if (sp) sp.textContent = "选择崩溃报告（zip，可选，≤10MB）"; }
+        } else { toast(msg || "发送失败，请稍后再试"); }
+        btn.disabled = false; btn.textContent = "发送";
+      };
+      if (f.dataset.endpoint === "formsubmit"){
+        // FormSubmit：原生支持附件（≤10MB），走 AJAX 不跳页；首次提交需要点邮件里的激活链接
+        var fd = new FormData();
+        fd.append("message", f.message.value);
+        fd.append("contact", f.contact.value || "（未留）");
+        if (file) fd.append("attachment", file, file.name);
+        fetch("https://formsubmit.co/ajax/max_volc@163.com", { method:"POST", headers:{"Accept":"application/json"}, body:fd })
+          .then(function(r){ return r.json(); })
+          .then(function(d){
+            var msg = (d && d.message) || "";
+            // FormSubmit 首次提交会回这句：这不是失败，是需要作者点激活邮件
+            if (/activation/i.test(msg)){
+              done(false, "首次使用需激活：已发激活邮件到作者邮箱，点一下链接后即可正常提交（本次不是发送失败）");
+              return;
+            }
+            var ok = (d && (d.success === "true" || d.success === true));
+            done(ok, ok ? "已送达，感谢反馈！" : (msg || "发送失败，请稍后再试"));
+          })
+          .catch(function(){ done(false, "网络异常，请稍后再试"); });
+        return;
+      }
+      // 其它表单仍走 Web3Forms（纯文本）
+      var fd2 = new FormData();
+      fd2.append("access_key", ACCESS_KEY);
+      fd2.append("subject", f.dataset.subject);
+      fd2.append("from_name", "HIL 官网");
+      fd2.append("message", f.message.value);
+      fd2.append("contact", f.contact.value || "（未留）");
+      fetch("https://api.web3forms.com/submit", { method:"POST", headers:{"Accept":"application/json"}, body:fd2 })
+        .then(function(r){ return r.json(); })
+        .then(function(d){ done(!!(d && d.success), (d && d.message) || "发送失败，请稍后再试"); })
+        .catch(function(){ done(false, "网络异常，请稍后再试"); });
     });
   });
 })();
@@ -1352,5 +1419,6 @@
 </script>
 
 
+<iframe name="fb_sink" style="display:none" title="feedback-sink"></iframe>
 </body>
 </html>
