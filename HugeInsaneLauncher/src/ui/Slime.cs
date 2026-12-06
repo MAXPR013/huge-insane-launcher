@@ -23,7 +23,7 @@ namespace HugeLauncher.Ui
         public static List<Color> Extract()
         {
             // 低 I/O 模式（U 盘）：读壁纸 + 解码 + 取色是一串随机读，直接跳过
-            if (Paths.LowIo) return new List<Color>();
+            if (Paths.LowIo) return null;   // 低 I/O 模式：不读壁纸，交给主题色兜底（不能返回空列表，调用方会越界）
             string stage = "入口";
             try
             {
@@ -226,11 +226,12 @@ namespace HugeLauncher.Ui
             {
                 var cols = WallpaperPalette.Extract();
                 Interlocked.Exchange(ref busy, 0);
-                HilLog.Write("[史莱姆] 壁纸取色: " + (cols == null ? "null(用主题色兜底)" : cols.Count + " 色, 首色 #" + cols[0].ToString()));
+                if (cols != null && cols.Count == 0) cols = null;
+            HilLog.Write("[史莱姆] 壁纸取色: " + (cols == null ? "null(用主题色兜底)" : cols.Count + " 色, 首色 #" + cols[0].ToString()));
                 if (cols == null) return;   // 取不到保持现状（衍生色已在用）
                 Application.Current.Dispatcher.BeginInvoke(new Action(delegate
                 {
-                    WallpaperPalette.Colors = WallpaperPalette.KeepFamily(cols);   // 同色系：贴着壁纸色走，色差收敛
+                    WallpaperPalette.Colors = cols == null ? null : WallpaperPalette.KeepFamily(cols);   // 同色系：贴着壁纸色走，色差收敛
                     // 只给活着的画布换色，绝不 FireChanged 重建整套 UI——
                     // 重建会把用户正在滚动的位置清回顶部（"往下滚过一会儿自动回顶部"的元凶）
                     if (Slime.Current != null) Slime.Current.Recolor();
