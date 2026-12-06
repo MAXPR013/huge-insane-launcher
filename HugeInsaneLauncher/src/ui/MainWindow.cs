@@ -19,7 +19,7 @@ namespace HugeLauncher.Ui
     {
         const string BrandName = "Huge Insane Launcher";
         // 版本号规则：年份.月份.该月第几个版本（当月首个省略末项，第二个为 1）
-        public const string Version = "26.12.18";
+        public const string Version = "26.12.19";
         public const string Channel = "Release";   // 渠道徽章：Alpha/Beta/Release
 
         Config cfg;
@@ -2963,7 +2963,15 @@ namespace HugeLauncher.Ui
                 try
                 {
                     // 外置账号：先刷新令牌，过期则引导去账号页重登
-                    if (finalAcc.Type == "external" && !Yggdrasil.Refresh(finalAcc))
+                    if (finalAcc.Type == "external" && !Yggdrasil.Refresh(finalAcc))                    if (finalAcc.Type == "external" && !Yggdrasil.Refresh(finalAcc))
+                    // 微软正版：accessToken 只有 24 小时，启动前用 refreshToken 换一张新的
+                    if (finalAcc.Type == "microsoft")
+                    {
+                        Account refreshed = MicrosoftAuth.RefreshIfNeeded(finalAcc);
+                        if (refreshed == null) throw new Exception("正版登录已过期，请到「账号」页重新登录");
+                        finalAcc = refreshed;
+                        try { AccountStore.Save(); } catch { }
+                    }
                         throw new Exception("外置登录已过期，请到「账号」页重新登录 " + finalAcc.Name);
 
                     // 整合包实例：hil-instance.txt 存在时用其记录的启动版本，实例名为目录名

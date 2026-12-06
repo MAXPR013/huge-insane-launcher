@@ -22,6 +22,15 @@ namespace HugeLauncher
         public string ClientToken = "";
         public long LastUsed;           // unix 秒
 
+        // ===== 微软正版登录（社区贡献实现，链路同 qcl-pc）=====
+        // refreshToken 是长期凭据，accessToken 只有 24 小时；启动前快过期就换新的
+        public string RefreshToken = "";
+        public string Xuid = "";        // Xbox 用户 ID：--xuid 参数用，联机/Realms 需要
+        public long ExpiresAt;          // accessToken 到期（unix 毫秒）；0 = 未知
+        public string SkinUrl = "";
+        public string CapeUrl = "";
+        public string SkinModel = "";   // "slim" | "classic"
+
         // 离线模式历史遗留：所有离线用户共用的占位 UUID（GameCore 旧行为，保持兼容）
         public const string LegacyUuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
 
@@ -92,6 +101,13 @@ namespace HugeLauncher
             d["serverName"] = ServerName;
             d["accessToken"] = Protect(AccessToken);
             d["clientToken"] = Protect(ClientToken);
+            // 正版：refreshToken 也是凭据，同样 DPAPI 加密落盘
+            d["refreshToken"] = Protect(RefreshToken);
+            d["xuid"] = Xuid;
+            d["expiresAt"] = ExpiresAt;
+            d["skinUrl"] = SkinUrl;
+            d["capeUrl"] = CapeUrl;
+            d["skinModel"] = SkinModel;
             d["lastUsed"] = LastUsed;
             return d;
         }
@@ -106,6 +122,12 @@ namespace HugeLauncher
             a.ServerName = Json.Str(d, "serverName") ?? "";
             a.AccessToken = Unprotect(Json.Str(d, "accessToken"));
             a.ClientToken = Unprotect(Json.Str(d, "clientToken"));
+            a.RefreshToken = Unprotect(Json.Str(d, "refreshToken"));
+            a.Xuid = Json.Str(d, "xuid") ?? "";
+            a.ExpiresAt = Json.Long(d, "expiresAt");
+            a.SkinUrl = Json.Str(d, "skinUrl") ?? "";
+            a.CapeUrl = Json.Str(d, "capeUrl") ?? "";
+            a.SkinModel = Json.Str(d, "skinModel") ?? "";
             a.LastUsed = Json.Long(d, "lastUsed");
             return a;
         }
@@ -176,6 +198,22 @@ namespace HugeLauncher
                     accounts.RemoveAt(i);
             accounts.Insert(0, acc);
             Select(acc);
+            return acc;
+        }
+
+        // 微软正版：同一个 Xbox 账号（按 uuid）覆盖旧的，避免重复条目
+        public static Account AddMicrosoft(Account acc)
+        {
+            Load();
+            for (int i = accounts.Count - 1; i >= 0; i--)
+                if (accounts[i].Type == "microsoft" &&
+                    (accounts[i].Uuid == acc.Uuid || string.Equals(accounts[i].Name, acc.Name, StringComparison.OrdinalIgnoreCase)))
+                    accounts.RemoveAt(i);
+            acc.Type = "microsoft";
+            accounts.Insert(0, acc);
+            Select(acc);
+            Save();
+            Fire();
             return acc;
         }
 

@@ -36,6 +36,11 @@ namespace HugeLauncher.Ui.Pages
         TextBlock statusLine;
         string pendingType = "offline";
 
+        // 微软正版：设备码 + 轮询
+        TextBlock msCode, msHint;
+        string msFlowId;
+        volatile bool msStopped;
+
         public PageAccount()
         {
             Margin = new Thickness(16, 12, 16, 12);
@@ -405,6 +410,7 @@ namespace HugeLauncher.Ui.Pages
 
         void CloseDialog()
         {
+            msStopped = true;
             dialogOpen = false;
             PageBase.HideModal();
         }
@@ -476,12 +482,53 @@ namespace HugeLauncher.Ui.Pages
                 else
                 {
                     var soon = new TextBlock();
-                    soon.Text = "微软登录已在开发中：接入完成后，这里会显示一次性代码，在浏览器输入即可登录。";
+                    soon.Text = "会显示一个一次性设备码；在浏览器里输入即可，不用在这里填密码。";
                     soon.FontSize = 11.5;
                     soon.TextWrapping = TextWrapping.Wrap;
-                    soon.Margin = new Thickness(0, 2, 0, 8);
+                    soon.Margin = new Thickness(0, 2, 0, 6);
                     soon.Foreground = Palette.B(Palette.Dim);
                     stack.Children.Add(soon);
+
+                    msCode = new TextBlock();
+                    msCode.Text = "……";
+                    msCode.FontSize = 26;
+                    msCode.FontWeight = FontWeights.SemiBold;
+                    msCode.HorizontalAlignment = HorizontalAlignment.Center;
+                    msCode.Margin = new Thickness(0, 6, 0, 8);
+                    msCode.Foreground = Palette.B(Palette.Text);
+                    stack.Children.Add(msCode);
+
+                    var msRow = new StackPanel();
+                    msRow.Orientation = Orientation.Horizontal;
+                    msRow.HorizontalAlignment = HorizontalAlignment.Center;
+                    var btnOpen = new FlatButton("打开登录页");
+                    btnOpen.SetFontSize(12);
+                    btnOpen.SetPadding(new Thickness(12, 5, 12, 5));
+                    btnOpen.SetCornerRadius(new CornerRadius(6));
+                    btnOpen.Margin = new Thickness(0, 0, 8, 0);
+                    btnOpen.Click += delegate
+                    {
+                        try { System.Diagnostics.Process.Start(MicrosoftAuth.BuildPrefilledUrl(msCode != null ? msCode.Text : "")); } catch { }
+                    };
+                    msRow.Children.Add(btnOpen);
+                    var btnCopy = new FlatButton("复制设备码");
+                    btnCopy.SetFontSize(12);
+                    btnCopy.SetPadding(new Thickness(12, 5, 12, 5));
+                    btnCopy.SetCornerRadius(new CornerRadius(6));
+                    btnCopy.Click += delegate
+                    {
+                        try { Clipboard.SetText(msCode != null ? msCode.Text : ""); if (msHint != null) msHint.Text = "设备码已复制"; } catch { }
+                    };
+                    msRow.Children.Add(btnCopy);
+                    stack.Children.Add(msRow);
+
+                    msHint = new TextBlock();
+                    msHint.Text = "正在申请设备码…";
+                    msHint.FontSize = 11;
+                    msHint.TextWrapping = TextWrapping.Wrap;
+                    msHint.Margin = new Thickness(0, 8, 0, 0);
+                    msHint.Foreground = Palette.B(Palette.Dim);
+                    stack.Children.Add(msHint);
                 }
 
                 statusLine = new TextBlock();
@@ -529,6 +576,7 @@ namespace HugeLauncher.Ui.Pages
 
             dialog.Child = stack;
             UpdatePrimary();
+            if (stage == 2 && pendingType == "microsoft" && msFlowId == null) BeginMicrosoftLogin();
         }
 
         void UpdatePrimary()
@@ -646,6 +694,73 @@ namespace HugeLauncher.Ui.Pages
                 Ani.AaCode(delegate { dialog.Height = double.NaN; }, 10, false));
         }
 
+        // ================= 微软正版：设备码登录 =================
+        void BeginMicrosoftLogin()
+        {
+            msStopped = false;
+            msFlowId = null;
+            if (msCode != null) msCode.Text = "……";
+            if (msHint != null) msHint.Text = "正在申请设备码…";
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                MicrosoftAuth.DeviceCodeResult dc = null;
+                string err = null;
+                try { dc = MicrosoftAuth.Start(); }
+                catch (Exception ex) { err = ex.Message; }
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (msStopped) return;
+                    if (dc == null)
+                    {
+                        if (msHint != null) msHint.Text = string.IsNullOrEmpty(err) ? "申请设备码失败" : err;
+                        return;
+                    }
+                    msFlowId = dc.FlowId;
+                    if (msCode != null) msCode.Text = dc.UserCode;
+                    if (msHint != null) msHint.Text = "在浏览器打开登录页并输入上面的设备码，完成后这里会自动跳转";
+                    try { System.Diagnostics.Process.Start(MicrosoftAuth.BuildPrefilledUrl(dc.UserCode)); } catch { }
+                    PollMicrosoft(dc);
+                }));
+            });
+        }
+
+        void PollMicrosoft(MicrosoftAuth.DeviceCodeResult dc)
+        {
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                double limit = Math.Max(60, dc.ExpiresIn > 0 ? dc.ExpiresIn : 600);
+                while (!msStopped && sw.Elapsed.TotalSeconds < limit)
+                {
+                    Thread.Sleep(Math.Max(1000, dc.IntervalMs));
+                    if (msStopped) return;
+                    MicrosoftAuth.PollResult pr = null;
+                    try { pr = MicrosoftAuth.Poll(msFlowId); } catch (Exception ex) { pr = null; if (msHint != null) { } }
+                    if (pr == null) continue;
+                    if (pr.Status == "done" && pr.Account != null)
+                    {
+                        var acc = pr.Account;
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            if (msStopped) return;
+                            AccountStore.AddMicrosoft(acc);
+                            CloseDialog();
+                            BuildList();
+                        }));
+                        return;
+                    }
+                    if (pr.Status == "error")
+                    {
+                        string msg = pr.Message;
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            if (msHint != null) msHint.Text = string.IsNullOrEmpty(msg) ? "登录失败，请重试" : msg;
+                        }));
+                        return;
+                    }
+                }
+            });
+        }
         void ShakeDialog()
         {
             if (dialog == null) return;

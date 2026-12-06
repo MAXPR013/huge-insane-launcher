@@ -756,9 +756,11 @@ namespace HugeLauncher
             var rv = Resolve(id);
             string javaw = PickJavaw(rv, log);
             bool ext = account != null && account.Type == "external";
+            bool msa = account != null && account.Type == "microsoft";
+            bool authed = ext || msa;
             string playerName = account != null && account.Name.Length > 0 ? account.Name : username;
             string uuid = account != null && account.Uuid.Length > 0 ? account.Uuid : Account.LegacyUuid;
-            string accessToken = ext && account.AccessToken.Length > 0 ? account.AccessToken : "0";
+            string accessToken = authed && account.AccessToken.Length > 0 ? account.AccessToken : "0";
 
             // 实例目录
             string instDir = Paths.InstanceDir(instanceName ?? id);
@@ -788,9 +790,9 @@ namespace HugeLauncher
                 {"${auth_player_name}", playerName},
                 {"${auth_uuid}", uuid},
                 {"${auth_access_token}", accessToken},
-                {"${auth_xuid}", "0"},
-                {"${clientid}", "0"},
-                {"${user_type}", ext ? "mojang" : "legacy"},
+                {"${auth_xuid}", msa && account.Xuid.Length > 0 ? account.Xuid : "0"},
+                {"${clientid}", msa ? MicrosoftAuth.ClientIdForArgs : "0"},
+                {"${user_type}", authed ? "mojang" : "legacy"},
                 {"${user_properties}", "{}"},
                 {"${version_name}", id},
                 {"${game_directory}", Paths.Fwd(instDir)},
