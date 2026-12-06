@@ -657,7 +657,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
       <span>GitHub</span>
     </a>
-    <a class="btn nav-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.16-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+    <a class="btn nav-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.17-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
   </div>
 </header>
 
@@ -667,13 +667,13 @@
   <h1 class="rv">Huge Insane Launcher</h1>
   <p class="sub rv">单文件 3.4 MB，双击即玩的 Minecraft 启动器</p>
   <div class="cta-row rv">
-    <a class="btn hero-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.16-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+    <a class="btn hero-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.17-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
     <a class="more-link" href="#highlights">看看亮点 &gt;</a>
   </div>
   <p class="reassure rv">免费 · 免安装 · 离线可玩 · Windows</p>
   <div class="hero-shot rv">
     <img src="screenshot.jpg" alt="HIL 主界面截图">
-    <span class="ver-badge">26.12.16 Release</span>
+    <span class="ver-badge">26.12.17 Release</span>
   </div>
   <div class="numbers rv">
     <div class="n"><b>3.4 MB</b><span>单文件体积</span></div>
@@ -873,7 +873,7 @@
 <!-- ================= 收尾 ================= -->
 <section id="final">
   <h2 class="rv">现在，轮到你了。</h2>
-  <a class="btn rv" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.16-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载 HIL 26.12.16 Release</a>
+  <a class="btn rv" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.17-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载 HIL 26.12.17 Release</a>
   <p class="rv">3.4 MB · Windows · 若浏览器提示「保留此文件」请选择保留</p>
 </section>
 
@@ -1106,15 +1106,14 @@
 </script>
 
 <script>
-/* 星尘圆盘：以光标当前位置为圆心，在圆内随机撒粒子。
-   形态：半径约 190px（随视口收缩）。粒子生成后坐标就钉死在那一点——不公转、不跟着圆心走；
-        每颗一生约 1 秒：一边朝圆外飘 25–75px，一边缩小、淡到没有（离心 + 缩小消失）。
-        生成速率 RATE 颗/秒与寿命解耦，且只在光标移动时补，
-        于是光标一移身后就拖出一串边散边灭的星尘，停下就断供、自己淡干净。
-   点击：整团以 50–120px/s 的慢速向外"呼一口气"，靠阻尼在 1 秒内停住，位移只有 20–45px。
-   层级：canvas 固定在 z-index:-1（内容之下），玻璃卡片的 backdrop-filter 会把粒子糊成光斑。
-   节流：单个 rAF、页面隐藏即停、单帧耗时超 30ms 时抽掉一半粒子。
-   降级：prefers-reduced-motion 或非精确指针（触屏）整体不启用；亮色下转正常合成并剔除白色粒子。 */
+/* 星尘光标 v2 —— 重写版：尘埃被光标"划开"后留下的流体尾迹，而不是一团光斑。
+   1) 尾迹：沿指针移动路径插值撒点，粒子继承 12% 指针速度 + 随机侧滑，
+      寿命 0.7~1.1s，边飘边缩，additive 叠加 —— 快速移动会拉出连续细带。
+   2) 点击：蘑菇云 —— 18 颗快粒子径向炸开（往上偏），10 颗慢"菌盖"粒子外扩减速，
+      6 颗亮闪，外加一圈 260ms 的扩散圆环。这不是"整团散开"，是有上下结构的烟。
+   3) 配色取自 CSS 变量 --accent / --accent2；亮色模式改用 source-over 并去掉白粒子。
+   4) 性能：池上限 360、单 rAF、页面隐藏暂停、静默 1.2s 停帧、掉帧时减半绘制。
+   5) 降级：prefers-reduced-motion 或触屏整体不启用；canvas 永远 pointer-events:none。 */
 (function(){
   var rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)");
   var fine = window.matchMedia && window.matchMedia("(hover:hover) and (pointer:fine)");
@@ -1123,178 +1122,194 @@
   var cv = document.createElement("canvas");
   cv.id = "stardust";
   cv.setAttribute("aria-hidden", "true");
+  cv.style.pointerEvents = "none";
   document.body.insertBefore(cv, document.body.firstChild);
   var ctx = cv.getContext("2d");
   if (!ctx) return;
 
-  var DPR = Math.min(2, window.devicePixelRatio || 1), W = 0, H = 0, R = 190;
-  var CAP = 460, RATE = 460, ps = [], i;   /* RATE：每秒补多少颗，跟寿命解耦，拖尾长度≈RATE×寿命 */
-
+  var DPR = Math.min(2, window.devicePixelRatio || 1), W = 0, H = 0;
   function resize(){
     W = window.innerWidth; H = window.innerHeight;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     cv.style.width = W + "px"; cv.style.height = H + "px";
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    R = Math.max(120, Math.min(190, W * 0.42, H * 0.46));
   }
   resize();
   window.addEventListener("resize", resize);
 
-  /* 三张预渲染柔光贴图，避免每帧新建径向渐变 */
-  var COLORS = [[79,143,223], [142,182,255], [255,255,255]];
-  var S = 128, sprites = COLORS.map(function(c){
-    var o = document.createElement("canvas");
+  function cssColor(name, fb){
+    try{
+      var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      var m = /^#([0-9a-f]{6})$/i.exec(v);
+      if (m){ var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+      var r = /rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i.exec(v);
+      if (r) return [+r[1], +r[2], +r[3]];
+    }catch(e){}
+    return fb;
+  }
+  var ACC = cssColor("--accent", [79,143,223]);
+  var ACC2 = cssColor("--accent2", [111,165,236]);
+
+  function sprite(c){
+    var S = 64, o = document.createElement("canvas");
     o.width = o.height = S;
     var g = o.getContext("2d");
-    var grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-    grd.addColorStop(0,    "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.86)");
-    grd.addColorStop(0.20, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.44)");
-    grd.addColorStop(0.52, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.14)");
-    grd.addColorStop(0.80, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.04)");
-    grd.addColorStop(1,    "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0)");
-    g.fillStyle = grd;
+    var gr = g.createRadialGradient(S/2, S/2, 0, S/2, S/2, S/2);
+    gr.addColorStop(0,   "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.95)");
+    gr.addColorStop(0.35,"rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.42)");
+    gr.addColorStop(1,   "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0)");
+    g.fillStyle = gr;
     g.fillRect(0, 0, S, S);
     return o;
-  });
+  }
+  var SPR = [sprite(ACC), sprite(ACC2), sprite([236, 242, 255])];
 
-  var cx = W / 2, cy = H / 2, tx = cx, ty = cy;
-  var seen = 0, placed = 0, alpha = 0, lastMove = 0, burst = 0, pulv = 1, acc = 0, raf = 0, lastT = 0;
+  var CAP = 360, ps = [], i;
+  for (i = 0; i < CAP; i++) ps.push({ life: 0, ttl: 0, x: 0, y: 0, vx: 0, vy: 0, size: 1, spr: 0, drag: 0.94, buoy: 0 });
+  var head = 0;
 
-  /* 在 (cx,cy) 为心、R 为半径的圆内取一点，把坐标钉进 p，之后不再跟圆心走。
-     rho 用 0.60 次幂：略偏中心，光标底下那团不会显得空。
-     同时记下"离心方向"（圆心指向自己）和外飘速度：一生都在往圆外飘，边飘边缩小淡掉。 */
-  function seed(p, first){
-    var rho = Math.pow(Math.random(), 0.60) * 0.97;
-    var ang = Math.random() * 6.2832;
-    p.x    = cx + Math.cos(ang) * rho * R;
-    p.y    = cy + Math.sin(ang) * rho * R;
-    p.dx   = Math.cos(ang);
-    p.dy   = Math.sin(ang);
-    p.vr   = 30 + Math.random() * 45;
-    p.vx   = 0;
-    p.vy   = 0;
-    p.soft = rho > 0.76 ? 1 - (rho - 0.76) / 0.24 * 0.8 : 1;   /* 外缘的粒子生下来就淡，尾巴边缘才不成硬边 */
-    p.ttl  = 800 + Math.random() * 200;                        /* 一颗从生到没了大约 1 秒 */
-    p.life = first ? Math.random() * p.ttl : 0;
-    p.size = Math.random() < 0.12 ? 2.0 + Math.random() * 1.9 : 0.8 + Math.random() * 1.4;
-    p.halo = p.size * (5 + Math.random() * 7);
-    p.ci   = (Math.random() * COLORS.length) | 0;
-    p.ph   = Math.random() * 6.2832;
+  var cursor = { x: -999, y: -999, px: -999, py: -999, vx: 0, vy: 0, seen: 0, lastMove: 0, alpha: 0 };
+  var ring = null, raf = 0, lastT = 0;
+
+  function next(){
+    var p = ps[head];
+    head = (head + 1) % CAP;
     return p;
   }
-  for (i = 0; i < CAP; i++) ps.push(seed({}, true));
 
-  /* 首次知道光标位置：把整团从屏幕中心挪过去 */
-  function place(x, y){
-    cx = x; cy = y;
-    for (i = 0; i < CAP; i++) seed(ps[i], true);
-    placed = 1;
+  function put(x, y, vx, vy, ttl, size, spr, drag, buoy){
+    var p = next();
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy;
+    p.life = 0; p.ttl = ttl; p.size = size; p.spr = spr;
+    p.drag = drag; p.buoy = buoy;
   }
 
-  /* 池满时回收一颗：优先拿已经过期的槽；没有就抢"最接近死亡"那颗
-     —— 它已经淡到几乎看不见（fade≈0），抢走不突兀。 */
-  function spawn(){
-    var k, q, best = -1, bestR = -1, r;
-    for (k = 0; k < CAP; k++){
-      q = ps[k];
-      if (q.life >= q.ttl){ seed(q, false); return; }
-      r = q.life / q.ttl;
-      if (r > bestR){ bestR = r; best = k; }
+  function isLight(){ return document.documentElement.classList.contains("light"); }
+
+  /* 沿移动路径插值撒点：高速移动时不是"一个点变稀"，而是一条连续的带 */
+  function trail(x0, y0, x1, y1){
+    var dx = x1 - x0, dy = y1 - y0;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < 0.8) return;
+    var n = Math.max(1, Math.min(7, Math.round(dist / 2.4)));
+    var light = isLight();
+    for (var k = 0; k < n; k++){
+      var t = (k + 0.5) / n;
+      var px = x0 + dx * t + (Math.random() - 0.5) * 3.2;
+      var py = y0 + dy * t + (Math.random() - 0.5) * 3.2;
+      var vx = cursor.vx * 0.12 + (Math.random() - 0.5) * 30;
+      var vy = cursor.vy * 0.12 + (Math.random() - 0.5) * 30;
+      var big = Math.random() < 0.10;
+      var spr = (light || Math.random() > 0.14) ? (Math.random() < 0.5 ? 0 : 1) : 2;
+      put(px, py, vx, vy, 620 + Math.random() * 520,
+          big ? 1.7 + Math.random() * 1.5 : 0.6 + Math.random() * 1.2,
+          spr, 0.955, 0);
     }
-    if (best >= 0) seed(ps[best], false);
+  }
+
+  /* 点击：蘑菇云。快的一圈向外炸，慢的一圈往上飘，再加亮闪 */
+  function puff(x, y){
+    var n = 18;
+    for (var k = 0; k < n; k++){
+      var a = (k / n) * 6.2832 + Math.random() * 0.4;
+      var sp = 90 + Math.random() * 130;
+      put(x, y, Math.cos(a) * sp, Math.sin(a) * sp - 24,
+          480 + Math.random() * 260, 1.1 + Math.random() * 1.6,
+          Math.random() < 0.5 ? 0 : 1, 0.90, -18);
+    }
+    for (var k2 = 0; k2 < 10; k2++){
+      var a2 = Math.random() * 6.2832;
+      var sp2 = 40 + Math.random() * 55;
+      put(x, y, Math.cos(a2) * sp2, Math.sin(a2) * sp2 - 34,
+          900 + Math.random() * 500, 2.2 + Math.random() * 2.0,
+          Math.random() < 0.5 ? 0 : 1, 0.945, -26);
+    }
+    for (var k3 = 0; k3 < 6; k3++){
+      var a3 = Math.random() * 6.2832;
+      var sp3 = 230 + Math.random() * 120;
+      put(x, y, Math.cos(a3) * sp3, Math.sin(a3) * sp3,
+          300 + Math.random() * 140, 0.8 + Math.random() * 0.8,
+          2, 0.88, 0);
+    }
+    ring = { r: 4, life: 0, ttl: 280 };
   }
 
   function tick(t){
     var dt = lastT ? Math.min(48, t - lastT) : 16;
     lastT = t;
-    var sec = dt / 1000, ease = Math.min(1, 0.38 * dt / 16), e2 = Math.min(1, 0.07 * dt / 16);
+    var sec = dt / 1000;
 
-    cx += (tx - cx) * ease;
-    cy += (ty - cy) * ease;
+    /* 光标头跟随（用来画一点点"头部微光"，不做大光斑） */
+    cursor.x += (cursor.px - cursor.x) * Math.min(1, 0.5 * dt / 16);
+    cursor.y += (cursor.py - cursor.y) * Math.min(1, 0.5 * dt / 16);
+    cursor.alpha += ((cursor.seen ? 1 : 0) - cursor.alpha) * Math.min(1, 0.08 * dt / 16);
 
-    var isLight = document.documentElement.classList.contains("light");
-
-    /* 出现即淡入；静止 2 秒后降下来（不消失，也不压正文）：亮色底本来就淡，位置留高一点 */
-    var want = seen ? (t - lastMove > 2000 ? (isLight ? 0.62 : 0.42) : 1) : 0;
-    alpha += (want - alpha) * e2;
-
+    var light = isLight();
     ctx.clearRect(0, 0, W, H);
-    ctx.globalCompositeOperation = isLight ? "source-over" : "lighter";
+    ctx.globalCompositeOperation = light ? "source-over" : "lighter";
 
-    /* 整团中心柔光：让"圆"有体积，而不是一堆散点；点击瞬间轻轻胀一下再收回 */
-    var pulT = 1 + 0.34 * Math.min(1, burst / 700);
-    pulv += (pulT - pulv) * e2;
-    if (burst > 0) burst -= dt;
-
-    var big = R * 2.6 * pulv;
-    ctx.globalAlpha = (isLight ? 0.20 : 0.21) * alpha;
-    ctx.drawImage(sprites[0], cx - big / 2, cy - big / 2, big, big);
-
-    /* 中间一层浅蓝柔光：玻璃卡片 blur 18px 会把小颗粒糊没，只留这层大光斑透得过来 */
-    var mid = R * 1.5 * pulv;
-    ctx.globalAlpha = (isLight ? 0.26 : 0.16) * alpha;
-    ctx.drawImage(sprites[isLight ? 0 : 1], cx - mid / 2, cy - mid / 2, mid, mid);
-
-    var damp = Math.pow(0.955, dt / 16);   /* 速度每秒掉到约 6%，推出去 1 秒内停住 */
-
-    /* 按固定速率在光标处补粒子（RATE/秒），跟寿命彻底解耦：
-       新的落在圆内，旧的钉在原坐标慢慢淡完 → 移动时自然拉出一条尾巴。
-       只在光标真的在动的时候补（120ms 内有过 pointermove）：
-       一停下就断供，原地那团按自己的寿命淡尽，不会凭空往外冒点。 */
-    if (seen && t - lastMove < 120){
-      acc += RATE * sec;
-      var gen = acc | 0;
-      acc -= gen;
-      if (gen > CAP) gen = CAP;
-      while (gen-- > 0) spawn();
-    } else {
-      acc = 0;
+    /* 头部微光：只有在动的时候才亮，停下就淡掉，避免变成一个静止光球 */
+    var moving = cursor.seen && (t - cursor.lastMove < 140);
+    if (cursor.alpha > 0.01){
+      var hs = 26 * (moving ? 1 : 0.6);
+      ctx.globalAlpha = (light ? 0.10 : 0.14) * cursor.alpha * (moving ? 1 : 0.35);
+      ctx.drawImage(SPR[0], cursor.x - hs, cursor.y - hs, hs * 2, hs * 2);
     }
 
+    /* 扩散圆环 */
+    if (ring){
+      ring.life += dt;
+      var rl = ring.life / ring.ttl;
+      if (rl >= 1) ring = null;
+      else{
+        ring.r = 4 + 52 * (1 - Math.pow(1 - rl, 2));
+        ctx.globalAlpha = (1 - rl) * (light ? 0.22 : 0.34);
+        ctx.strokeStyle = "rgb(" + ACC[0] + "," + ACC[1] + "," + ACC[2] + ")";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cursor.px, cursor.py, ring.r, 0, 6.2832);
+        ctx.stroke();
+      }
+    }
+
+    var alive = 0;
     for (i = 0; i < CAP; i++){
       var p = ps[i];
-      if (p.life >= p.ttl) continue;       /* 过期了，等 spawn 回收 */
-
+      if (p.life >= p.ttl) continue;
       p.life += dt;
-      if (p.life >= p.ttl) continue;       /* 刚到期：本帧先不画，等 spawn 回收 */
+      if (p.life >= p.ttl) continue;
 
-      /* 一生都在往圆外飘：1 秒内再往外 25–75px，同时被下面的 fade 缩到 0 */
-      p.x += p.dx * p.vr * sec;
-      p.y += p.dy * p.vr * sec;
+      p.vx *= Math.pow(p.drag, dt / 16);
+      p.vy *= Math.pow(p.drag, dt / 16);
+      p.vy += p.buoy * sec;
+      p.x += p.vx * sec;
+      p.y += p.vy * sec;
+      alive++;
 
-      /* 点击推开的那一下叠在上面，同样慢慢停住 */
-      if (p.vx || p.vy){
-        p.x += p.vx * sec;
-        p.y += p.vy * sec;
-        p.vx *= damp; p.vy *= damp;
-        if (p.vx > -1 && p.vx < 1) p.vx = 0;
-        if (p.vy > -1 && p.vy < 1) p.vy = 0;
-      }
-
-      if (dt > 30 && (i & 1)) continue;    /* 掉帧时只画一半，别硬撑（寿命照常走） */
+      if (dt > 30 && (i & 1)) continue;   /* 掉帧时只画一半，别硬撑 */
 
       var life = p.life / p.ttl;
-      var fade = Math.pow(Math.sin(Math.PI * life), 0.50);
-      var a  = fade * p.soft * alpha;
-      if (a <= 0.004) continue;
-
-      var tw = 0.72 + 0.28 * Math.sin(p.ph + t * 0.0032);
-      var spr = isLight ? (p.ci === 2 ? 0 : p.ci) : p.ci;   /* 亮色底上不用白色，白底看不见 */
-      var hr = p.halo * (0.85 + 0.3 * fade);
-
-      ctx.globalAlpha = (isLight ? 0.40 : 0.28) * a * tw;
-      ctx.drawImage(sprites[spr], p.x - hr, p.y - hr, hr * 2, hr * 2);
-
-      var cc = COLORS[spr];
-      ctx.globalAlpha = (isLight ? 0.85 : 0.78) * a * tw;
-      ctx.fillStyle = "rgba(" + cc[0] + "," + cc[1] + "," + cc[2] + ",1)";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * fade), 0, 6.2832);
-      ctx.fill();
+      var fade = Math.pow(Math.sin(Math.PI * life), 0.7);
+      var size = p.size * (0.35 + 0.65 * (1 - life));
+      var spr = (light && p.spr === 2) ? 0 : p.spr;
+      var hr = size * 3.4;
+      ctx.globalAlpha = (light ? 0.45 : 0.75) * fade;
+      ctx.drawImage(SPR[spr], p.x - hr, p.y - hr, hr * 2, hr * 2);
+      if (p.size > 1.4){
+        var cc = spr === 1 ? ACC2 : ACC;
+        ctx.globalAlpha = (light ? 0.55 : 0.7) * fade;
+        ctx.fillStyle = "rgb(" + cc[0] + "," + cc[1] + "," + cc[2] + ")";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(0.4, size * 0.45), 0, 6.2832);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
 
-    if (!seen && alpha < 0.01){ raf = 0; return; }
+    if (alive === 0 && !ring && !moving && t - cursor.lastMove > 1200){
+      raf = 0;
+      return;                              /* 静默：彻底停帧，不空转 */
+    }
     raf = window.requestAnimationFrame(tick);
   }
 
@@ -1305,42 +1320,37 @@
   }
 
   document.addEventListener("pointermove", function(e){
-    if (!placed) place(e.clientX, e.clientY);
-    tx = e.clientX; ty = e.clientY;
-    seen = 1; lastMove = performance.now();
+    if (!cursor.seen){ cursor.x = cursor.px = e.clientX; cursor.y = cursor.py = e.clientY; }
+    else trail(cursor.px, cursor.py, e.clientX, e.clientY);
+    cursor.vx = e.clientX - cursor.px;
+    cursor.vy = e.clientY - cursor.py;
+    cursor.px = e.clientX; cursor.py = e.clientY;
+    cursor.seen = 1;
+    cursor.lastMove = performance.now();
     kick();
   }, { passive: true });
 
-  /* 点击：整团很慢地向外散一口气——初速 50–120px/s，阻尼后总位移 20–45px，不是炸开 */
   document.addEventListener("pointerdown", function(e){
-    if (!placed) place(e.clientX, e.clientY);
-    tx = e.clientX; ty = e.clientY;
-    seen = 1; lastMove = performance.now();
-    burst = 700;
-    for (i = 0; i < CAP; i++){
-      var p = ps[i];
-      var dx = p.x - cx, dy = p.y - cy;
-      var d = Math.sqrt(dx * dx + dy * dy) || 1;
-      var sp = 50 + Math.random() * 70;
-      p.vx = dx / d * sp + (Math.random() - 0.5) * 26;
-      p.vy = dy / d * sp + (Math.random() - 0.5) * 26;
-    }
+    if (!cursor.seen){ cursor.x = cursor.px = e.clientX; cursor.y = cursor.py = e.clientY; cursor.seen = 1; }
+    cursor.px = e.clientX; cursor.py = e.clientY;
+    cursor.lastMove = performance.now();
+    puff(e.clientX, e.clientY);
     kick();
   }, { passive: true });
 
-  /* 光标离开窗口 → 整体淡出 */
   document.addEventListener("pointerout", function(e){
-    if (!e.relatedTarget) seen = 0;
+    if (!e.relatedTarget) cursor.seen = 0;
   }, { passive: true });
 
   document.addEventListener("visibilitychange", function(){
     if (document.hidden){
       if (raf){ window.cancelAnimationFrame(raf); raf = 0; }
       lastT = 0;
-    } else if (seen) kick();
+    } else if (cursor.seen) kick();
   });
 })();
 </script>
+
 
 </body>
 </html>

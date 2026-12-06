@@ -632,7 +632,7 @@ namespace HugeLauncher.Ui.Pages
                     {
                         long? sd = Nbt.ReadWorldSeed(path);
                         closePop();
-                        if (!sd.HasValue) { Toast("这个存档读不出种子：" + name); return; }
+                        if (!sd.HasValue) { Toast("这个存档读不出种子：" + name + "（可手动填种子；详细原因已写入日志）"); return; }
                         seedBox.Text = sd.Value.ToString();
                         ulong us = unchecked((ulong)sd.Value);
                         if (mapView == null)

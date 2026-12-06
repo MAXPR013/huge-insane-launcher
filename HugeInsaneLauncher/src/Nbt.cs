@@ -124,13 +124,18 @@ namespace HugeLauncher
             try
             {
                 var root = ReadFile(levelDatPath);
-                if (root == null) return null;
+                if (root == null) { LogFail(levelDatPath, "根节点不是 compound"); return null; }
                 object dataObj;
-                if (!root.TryGetValue("Data", out dataObj)) return null;
+                if (!root.TryGetValue("Data", out dataObj)) { LogFail(levelDatPath, "没有 Data 节点"); return null; }
                 var data = dataObj as Dictionary<string, object>;
-                if (data == null) return null;
+                if (data == null) { LogFail(levelDatPath, "Data 不是 compound"); return null; }
 
-                // 1.16+：Data.WorldGenSettings.seed
+                // 1) 1.16 以前的写法
+                object rs;
+                if (data.TryGetValue("RandomSeed", out rs) && (rs is long || rs is int))
+                    return Convert.ToInt64(rs);
+
+                // 2) 1.16+ 的 Data.WorldGenSettings.seed
                 object wgsObj;
                 if (data.TryGetValue("WorldGenSettings", out wgsObj))
                 {
@@ -138,17 +143,78 @@ namespace HugeLauncher
                     if (wgs != null)
                     {
                         object sd;
-                        if (wgs.TryGetValue("seed", out sd) && sd is long) return (long)sd;
+                        if (wgs.TryGetValue("seed", out sd) && (sd is long || sd is int))
+                            return Convert.ToInt64(sd);
+                        // 3) 1.19+：种子可能藏在 dimensions.<维度>.generator.seed 里，递归找一次
+                        long? deep = FindSeed(wgs, 0);
+                        if (deep.HasValue) return deep;
                     }
                 }
-                // 老版本：Data.RandomSeed
-                object rs;
-                if (data.TryGetValue("RandomSeed", out rs) && rs is long) return (long)rs;
+
+                // 4) 兜底：整个 Data 子树里递归找 seed / Seed
+                long? any = FindSeed(data, 0);
+                if (any.HasValue) return any;
+
+                LogFail(levelDatPath, "没找到 seed 字段，Data 键: " + Keys(data));
                 return null;
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                LogFail(levelDatPath, ex.GetType().Name + ": " + ex.Message);
+                return null;
+            }
         }
 
+        // 深度优先找 seed：不同版本的世界生成结构一直在挪，硬编码路径必然漏
+        static long? FindSeed(object node, int depth)
+        {
+            if (node == null || depth > 12) return null;
+            var map = node as Dictionary<string, object>;
+            if (map != null)
+            {
+                foreach (var kv in map)
+                    if ((kv.Key == "seed" || kv.Key == "Seed") && (kv.Value is long || kv.Value is int))
+                        return Convert.ToInt64(kv.Value);
+                foreach (var kv in map)
+                {
+                    long? r = FindSeed(kv.Value, depth + 1);
+                    if (r.HasValue) return r;
+                }
+                return null;
+            }
+            var list = node as List<object>;
+            if (list != null)
+                foreach (var v in list)
+                {
+                    long? r = FindSeed(v, depth + 1);
+                    if (r.HasValue) return r;
+                }
+            return null;
+        }
+
+        static string Keys(Dictionary<string, object> d)
+        {
+            var sb = new StringBuilder();
+            foreach (string k in d.Keys)
+            {
+                if (sb.Length > 0) sb.Append(',');
+                sb.Append(k);
+                if (sb.Length > 200) break;
+            }
+            return sb.ToString();
+        }
+
+        // 读失败要留证据：下次远程只看日志就知道是路径问题还是文件坏了
+        static void LogFail(string path, string why)
+        {
+            try
+            {
+                var fi = new FileInfo(path);
+                string world = Path.GetFileName(Path.GetDirectoryName(path));
+                HilLog.Write("[种子] 读不出 " + world + " -> " + why + "（level.dat " + (fi.Exists ? fi.Length : 0) + " 字节）");
+            }
+            catch { }
+        }
         // 列出存档目录（名字 + level.dat 路径）
         public static List<string[]> ListSaves()
         {
