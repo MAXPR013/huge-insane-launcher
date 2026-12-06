@@ -11,7 +11,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Huge Insane Launcher - HIL 官网</title>
-<meta name="description" content="HIL - 545KB 单文件 Minecraft 启动器：iOS 液态玻璃、H史 AI 助手、一键开服、服务器大厅。">
+<meta name="description" content="HIL - 3.4 MB 单文件 Minecraft 启动器：iOS 液态玻璃、H史 AI 助手、一键开服、服务器大厅。">
 <link rel="icon" href="hil.ico">
 <script>
 /* 自动调色（与启动器同款）：白天 7:00-19:00 亮色，其余时间暗色；每 5 分钟对一次表。
@@ -71,10 +71,35 @@
     background:var(--head-bg);
     backdrop-filter:blur(20px) saturate(1.8); -webkit-backdrop-filter:blur(20px) saturate(1.8);
     border-bottom:1px solid var(--line);
+    transition:background-color .38s ease,border-color .38s ease,backdrop-filter .38s ease;
+  }
+  /* 滚动 32px 之后：整条导航收成一枚悬浮胶囊 */
+  header#topbar.cap{
+    background:transparent;border-bottom-color:transparent;
+    backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
+  header#topbar.cap .nav{
+    max-width:min(820px,calc(100vw - 32px));
+    height:54px;margin-top:12px;padding:0 12px 0 18px;
+    border-radius:999px;
+    background:var(--head-bg);
+    border:1px solid var(--glass-line);
+    box-shadow:0 12px 34px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.08);
+    backdrop-filter:blur(18px) saturate(160%); -webkit-backdrop-filter:blur(18px) saturate(160%);
+  }
+  html.light header#topbar.cap .nav{
+    box-shadow:0 12px 30px rgba(70,80,100,.16), inset 0 1px 0 rgba(255,255,255,.9);
   }
   .nav{
     max-width:1024px; margin:0 auto; height:var(--head-h);
     display:flex; align-items:center; gap:10px; padding:0 22px;
+    border-radius:0; border:1px solid transparent;
+    transition:max-width .42s cubic-bezier(.32,.72,.24,1),
+               height .42s cubic-bezier(.32,.72,.24,1),
+               margin .42s cubic-bezier(.32,.72,.24,1),
+               padding .42s cubic-bezier(.32,.72,.24,1),
+               border-radius .42s cubic-bezier(.32,.72,.24,1),
+               background-color .38s ease,border-color .38s ease,box-shadow .38s ease;
   }
   .nav img{width:24px;height:24px;border-radius:6px}
   .nav .name{font-weight:600;font-size:14px;letter-spacing:.2px;white-space:nowrap}
@@ -137,12 +162,17 @@
     overflow:hidden;
   }
   .hero-shot img{display:block;width:100%}
-  /* 双色截图：跟随自动调色换图（深色默认，亮色 html.light 下换出） */
-  .hero-shot .shot-l{display:none}
-  html.light .hero-shot .shot-d{display:none}
-  html.light .hero-shot .shot-l{display:block}
+  /* 小屏不做胶囊：导航本来就只剩两个按钮，收窄会挤 */
+  @media (max-width:760px){
+    header#topbar.cap{background:var(--head-bg);border-bottom-color:var(--line);backdrop-filter:blur(20px) saturate(1.8)}
+    header#topbar.cap .nav{
+      max-width:1024px;height:var(--head-h);margin-top:0;padding:0 16px;
+      border-radius:0;border-color:transparent;box-shadow:none;background:transparent;
+      backdrop-filter:none;-webkit-backdrop-filter:none;
+    }
+  }
   .hero-shot .ver-badge{
-    position:absolute;top:14px;right:14px;padding:4px 12px;border-radius:8px;
+    position:absolute;bottom:24px;right:24px;padding:4px 12px;border-radius:8px;
     background:var(--accent);color:#fff;font-size:11px;font-weight:700;
     box-shadow:0 4px 14px rgba(0,0,0,.4);
   }
@@ -418,9 +448,200 @@
     .feat-grid{grid-template-columns:1fr}
     .sec-title{font-size:32px}
   }
+
+  /* ============================================================
+     视觉补丁（26.12）：只换材质与图标，页面结构/尺寸一律不动。
+     ① 卡片半透明 + 模糊  ② emoji → 线条 SVG  ③ 星尘光标
+     ============================================================ */
+
+  /* 玻璃材质令牌：暗色默认，亮色一套等价值 */
+  :root{
+    --glass-a:rgba(255,255,255,.055);     /* 深色瓷砖 */
+    --glass-b:rgba(255,255,255,.082);     /* 灰色瓷砖 / 功能卡 */
+    --glass-line:rgba(255,255,255,.13);
+    --glass-line-hi:rgba(255,255,255,.22);
+  }
+  html.light{
+    --glass-a:rgba(255,255,255,.58);
+    --glass-b:rgba(255,255,255,.70);
+    --glass-line:rgba(23,32,48,.14);
+    --glass-line-hi:rgba(23,32,48,.22);
+    --head-bg:rgba(245,247,251,.72);
+  }
+
+  /* 近黑底 + 极淡径向光晕：半透明卡片得有东西可透，玻璃才成立 */
+  body{
+    background-color:#0A0B0F;
+    background-image:
+      radial-gradient(1100px 640px at 50% -12%, rgba(79,143,223,.16), transparent 62%),
+      radial-gradient(760px 600px at 88% 36%, rgba(126,96,214,.10), transparent 62%),
+      radial-gradient(820px 560px at 6% 74%, rgba(79,143,223,.07), transparent 60%);
+    background-attachment:fixed; background-repeat:no-repeat;
+  }
+  html.light body{
+    background-color:#EDF0F6;
+    background-image:
+      radial-gradient(1100px 640px at 50% -12%, rgba(79,143,223,.20), transparent 62%),
+      radial-gradient(760px 600px at 88% 36%, rgba(126,96,214,.08), transparent 62%),
+      radial-gradient(820px 560px at 6% 74%, rgba(79,143,223,.09), transparent 60%);
+  }
+  /* 置顶导航：底色跟着新底色走，保持同一层玻璃 */
+  header#topbar{--head-bg:rgba(10,11,15,.62)}
+  html.light header#topbar{--head-bg:rgba(245,247,251,.72)}
+
+  /* ---------- 瓷砖：整块玻璃 ---------- */
+  .tile{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 20px 54px rgba(0,0,0,.36);
+    border:1px solid var(--glass-line);
+    transition:border-color .32s ease,box-shadow .32s ease;
+  }
+  .tile.dark{background:var(--glass-a)}
+  .tile.gray{background:var(--glass-b)}
+  .tile:hover{border-color:var(--glass-line-hi)}
+  html.light .tile{box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 18px 44px rgba(70,80,100,.14)}
+  /* 大卡才给真模糊；移动端层数多，退化成纯半透明（省 GPU） */
+  @media (min-width:761px){
+    .tile{backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%)}
+  }
+
+  /* ---------- 功能卡 / 反馈卡 ---------- */
+  .feat{
+    background:var(--glass-b);border-color:var(--glass-line);
+    transition:transform .18s,border-color .18s,background .18s,box-shadow .28s;
+  }
+  .feat:hover{box-shadow:0 16px 38px rgba(0,0,0,.30)}
+  html.light .feat:hover{box-shadow:0 16px 38px rgba(70,80,100,.16)}
+  .fb-card{background:var(--glass-a);border-color:var(--glass-line);
+    backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%)}
+  html.light .fb-card{box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+  #final{background:var(--glass-b)}
+
+  /* ---------- 线条图标 ---------- */
+  .gi{
+    fill:none;stroke:currentColor;stroke-width:1.5;
+    stroke-linecap:round;stroke-linejoin:round;
+    display:inline-block;vertical-align:middle;
+  }
+  /* 原来放 emoji 的位置：徽标尺寸对齐旧行高，不产生竖向跳动 */
+  .tile .ic{font-size:0;line-height:0;color:var(--accent2);opacity:1}
+  .tile .ic .gi{width:40px;height:40px}
+  .feat .ic{font-size:0;line-height:0;color:var(--dim);transition:color .2s ease}
+  .feat .ic .gi{width:24px;height:24px}
+  .feat:hover .ic{color:var(--accent2)}
+  .fb-card h3{display:flex;align-items:center;gap:9px}
+  .fb-card h3 .gi{width:19px;height:19px;color:var(--accent2);flex:none}
+  .btn .gi{width:15px;height:15px}
+  .scroll-cue{font-size:0;line-height:0}
+  .scroll-cue .gi{width:22px;height:22px}
+  .srv-demo .cp{display:flex;align-items:center;justify-content:center;gap:8px}
+  .srv-demo .cp .gi{width:14px;height:14px}
+
+  /* ---------- 星尘光标画布 ---------- */
+  /* 星尘在最底层：内容、玻璃卡片都盖在它上面，卡片模糊时会把星尘糊成光斑 */
+  #stardust{
+    position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:1;
+  }
+  html.light #stardust{opacity:.8}
+
+  /* ---------- 退化兜底 ---------- */
+  @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    .tile.dark,.tile.gray,.fb-card{background:rgba(20,22,29,.94)}
+    html.light .tile.dark,html.light .tile.gray,html.light .fb-card{background:rgba(255,255,255,.94)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #stardust{display:none}
+    .tile,.feat{transition:none}
+  }
 </style>
 </head>
 <body>
+
+<!-- ================= 线条图标库（stroke 1.5 / 24 网格 / currentColor） ================= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-glass" viewBox="0 0 24 24">
+    <path d="M12 3.2 5.5 9.5 12 20.8 18.5 9.5z"/>
+    <path d="M5.5 9.5h13M9.2 9.5 12 3.2l2.8 6.3"/>
+  </symbol>
+  <symbol id="i-contrast" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" opacity=".42"/>
+  </symbol>
+  <symbol id="i-ai" viewBox="0 0 24 24">
+    <rect x="6" y="7.5" width="12" height="10" rx="3"/>
+    <circle cx="9.8" cy="12.2" r=".95" fill="currentColor" stroke="none"/>
+    <circle cx="14.2" cy="12.2" r=".95" fill="currentColor" stroke="none"/>
+    <path d="M12 7.5V4.4M2.6 11.2v2.4M21.4 11.2v2.4M10.2 15h3.6"/>
+  </symbol>
+  <symbol id="i-server" viewBox="0 0 24 24">
+    <rect x="3.5" y="3.5" width="17" height="7" rx="2"/>
+    <rect x="3.5" y="13.5" width="17" height="7" rx="2"/>
+    <path d="M7 7h.01M7 17h.01"/>
+  </symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M15 9l-2.2 4.8L9 15l2.2-4.8z"/>
+  </symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M3.5 12h17M12 3.5c2.7 3.2 2.7 13.8 0 17M12 3.5c-2.7 3.2-2.7 13.8 0 17"/>
+  </symbol>
+  <symbol id="i-ball" viewBox="0 0 24 24">
+    <circle cx="11" cy="11" r="6.5"/>
+    <path d="M15.4 15.2c1.6 1.1 2.4 2.6 2.4 4.3M8.4 9.2a3 3 0 0 1 2.6-1.7"/>
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M10.3 8.5 15.5 12l-5.2 3.5z"/>
+  </symbol>
+  <symbol id="i-box" viewBox="0 0 24 24">
+    <path d="M12 3.2 20 7.4v9.2L12 20.8 4 16.6V7.4z"/>
+    <path d="M4 7.4 12 11.6l8-4.2M12 11.6v9.2"/>
+  </symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24">
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/>
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/>
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/>
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>
+  </symbol>
+  <symbol id="i-file" viewBox="0 0 24 24">
+    <path d="M7 3.5h6.5L18.5 8.5V20a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/>
+    <path d="M13.5 3.5v5h5"/>
+  </symbol>
+  <symbol id="i-bubble" viewBox="0 0 24 24">
+    <path d="M12 3.2c3.6 4 5.6 6.9 5.6 9.4a5.6 5.6 0 0 1-11.2 0c0-2.5 2-5.4 5.6-9.4z"/>
+    <path d="M9.3 13.4a2.6 2.6 0 0 0 2.2 2.6"/>
+  </symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24">
+    <path d="M13.5 2.8 6.5 13.2h4.4l-1 8 7-10.6h-4.4z"/>
+  </symbol>
+  <symbol id="i-tunnel" viewBox="0 0 24 24">
+    <path d="M3.8 20.5v-8a8.2 8.2 0 0 1 16.4 0v8"/>
+    <path d="M8.2 20.5v-8a3.8 3.8 0 0 1 7.6 0v8"/>
+    <path d="M3.8 20.5h16.4"/>
+  </symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24">
+    <path d="M12 3 19 6v5.6c0 4.1-2.9 7.8-7 9.4-4.1-1.6-7-5.3-7-9.4V6z"/>
+    <path d="M9 11.6l2.2 2.2 3.8-3.8"/>
+  </symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24">
+    <path d="M8.5 9a3.5 3.5 0 0 1 7 0v3.5a3.5 3.5 0 0 1-7 0z"/>
+    <path d="M8.5 10.5H5.5M8.5 13.5H5.5M18.5 10.5h-3M18.5 13.5h-3M10 16.2 8.6 19.4M14 16.2l1.4 3.2M9.6 6.2 8.2 4M14.4 6.2 15.8 4"/>
+  </symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24">
+    <path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.5.4.8.9.8 1.5v.6h5v-.6c0-.6.3-1.1.8-1.5A5.5 5.5 0 0 0 12 3.5z"/>
+    <path d="M9.5 17.5h5M10.5 20.5h3"/>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24">
+    <rect x="8.5" y="8.5" width="10" height="10" rx="2"/>
+    <path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+  </symbol>
+  <symbol id="i-download" viewBox="0 0 24 24">
+    <path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4.5 19.5h15"/>
+  </symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24">
+    <path d="M6.5 9.5 12 15l5.5-5.5"/>
+  </symbol>
+</svg>
 
 <!-- ================= 置顶导航 ================= -->
 <header id="topbar">
@@ -436,7 +657,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
       <span>GitHub</span>
     </a>
-    <a class="btn nav-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.8-Release.exe">⬇ 下载</a>
+    <a class="btn nav-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.9-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
   </div>
 </header>
 
@@ -444,24 +665,23 @@
 <section id="intro">
   <span class="eyebrow rv">社区驱动 · 离线模式 · By MAX</span>
   <h1 class="rv">Huge Insane Launcher</h1>
-  <p class="sub rv">545KB 单文件，双击即玩的 Minecraft 启动器</p>
+  <p class="sub rv">单文件 3.4 MB，双击即玩的 Minecraft 启动器</p>
   <div class="cta-row rv">
-    <a class="btn hero-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.8-Release.exe">⬇ 下载</a>
+    <a class="btn hero-dl" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.9-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
     <a class="more-link" href="#highlights">看看亮点 &gt;</a>
   </div>
   <p class="reassure rv">免费 · 免安装 · 离线可玩 · Windows</p>
   <div class="hero-shot rv">
-    <img class="shot-d" src="screenshot-dark.png" alt="HIL 界面截图（深色）">
-    <img class="shot-l" src="screenshot-light.png" alt="HIL 界面截图（浅色）">
-    <span class="ver-badge">26.12.8 Release</span>
+    <img src="screenshot.jpg" alt="HIL 主界面截图">
+    <span class="ver-badge">26.12.9 Release</span>
   </div>
   <div class="numbers rv">
-    <div class="n"><b>545KB</b><span>单文件体积</span></div>
-    <div class="n"><b>5 种</b><span>服务端核心</span></div>
-    <div class="n"><b>51 个</b><span>源文件</span></div>
+    <div class="n"><b>3.4 MB</b><span>单文件体积</span></div>
+    <div class="n"><b>3 种</b><span>Mod 加载器</span></div>
+    <div class="n"><b>90 个</b><span>源文件</span></div>
     <div class="n"><b>¥0</b><span>永久免费</span></div>
   </div>
-  <div class="scroll-cue" id="scrollCue">⌄</div>
+  <div class="scroll-cue" id="scrollCue"><svg class="gi" aria-hidden="true"><use href="#i-chevron"/></svg></div>
 </section>
 
 <!-- ================= 亮点 ================= -->
@@ -469,7 +689,7 @@
   <div class="tiles">
 
     <div class="tile dark rv">
-      <div class="ic">💎</div>
+      <div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-glass"/></svg></div>
       <h2>iOS 液态玻璃</h2>
       <div><span class="slogan">清晰透彻，MC 启动器界面的新标杆</span></div>
       <p class="desc">按钮、滑钮、指示框全部实时折射背景，拖动带果冻形变，松手有弹簧回弹。口说无凭——下面这块玻璃就是活的，拖拖看。</p>
@@ -485,7 +705,7 @@
     </div>
 
     <div class="tile dark rv">
-      <div class="ic">🌗</div>
+      <div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-contrast"/></svg></div>
       <h2>明暗双色</h2>
       <div><span class="slogan">白天亮色提神，深夜暗色护眼</span></div>
       <p class="desc">从窗口到输入框、滑条、滚动条，一整套色板瞬间换完，切换带渐变过渡。再开「自动调色」，早上七点自己亮起来，晚上七点自己暗下去。</p>
@@ -506,12 +726,12 @@
             </div>
           </div>
         </div>
-        <div class="ttip">👆 点一点，亲手换个肤（不管它也会自己翻）</div>
+        <div class="ttip">点一点，亲手换个肤（不管它也会自己翻）</div>
       </div>
     </div>
 
     <div class="tile gray rv">
-      <div class="ic">🤖</div>
+      <div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-ai"/></svg></div>
       <h2>AI 史蒂夫「H史」</h2>
       <div><span class="slogan">你再也不用为崩溃而烦恼</span></div>
       <p class="desc">驻在启动器底层的 AI 助手：崩溃主动分析、自动匹配兼容模组、一句话搜资源，还能拟人化地替你操作启动器。</p>
@@ -523,10 +743,10 @@
     </div>
 
     <div class="tile dark rv">
-      <div class="ic">🌐</div>
+      <div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-server"/></svg></div>
       <h2>一键开服</h2>
       <div><span class="slogan">你的腐竹梦，在 HIL 就能实现</span></div>
-      <p class="desc">选版本、点「开服！！」，Vanilla / Paper / Forge / Fabric / NeoForge 核心自动下载，内存端口自动分配，控制台直接敲命令。</p>
+      <p class="desc">选版本、点「开服！！」，Vanilla / Paper 核心自动下载（Forge、Fabric、NeoForge 核心排期中），内存端口自动分配，控制台直接敲命令。</p>
       <div class="demo con-demo">
         <pre>[15:20:41] <span class="hl">[HIL]</span> Paper 1.21.x 核心下载完成
 [15:20:42] <span class="hl">[HIL]</span> eula.txt 已写入 · 端口自动分配 25565
@@ -536,21 +756,21 @@
     </div>
 
     <div class="tile gray rv">
-      <div class="ic">🧭</div>
+      <div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-compass"/></svg></div>
       <h2>服务器大厅</h2>
       <div><span class="slogan">你不用再为了找服务器跑遍百度</span></div>
       <p class="desc">精选离线可进的公共服务器：名称、地址、介绍、在线人数、延迟、支持版本一目了然，点一下复制，进游戏直接粘贴。</p>
       <div class="demo srv-stage">
         <div class="srv-demo">
           <div class="row1"><span class="dot"></span><span class="nm">mczero.top</span><span class="badge">HIL 作者在玩</span></div>
-          <div class="meta"><span>🟢 在线 32 人</span><span>📶 12ms</span><span>🎮 支持 26.2</span></div>
-          <button class="cp" id="srvCopy">📋 复制地址 mczero.top</button>
+          <div class="meta"><span>在线 32 人</span><span>12ms</span><span>支持 26.2</span></div>
+          <button class="cp" id="srvCopy"><svg class="gi" aria-hidden="true"><use href="#i-copy"/></svg>复制地址 mczero.top</button>
         </div>
       </div>
     </div>
 
     <div class="tile gray rv">
-      <div class="ic">🌍</div>
+      <div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-globe"/></svg></div>
       <h2>局域网联机 · 打通正版墙</h2>
       <div><span class="slogan">「对局域网开放」，就是真正的联机</span></div>
       <p class="desc">单人世界点对局域网开放，把游戏提示的端口填进 HIL，房间码立刻生成——朋友输入房间码，你的世界直接冒在他的局域网列表里。内置破墙补丁：离线账号也能进，不弹「无效会话」。隧道优先打洞直连，打不通自动走中继。</p>
@@ -565,7 +785,7 @@
     </div>
 
     <div class="tile dark rv">
-      <div class="ic">🎈</div>
+      <div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-ball"/></svg></div>
       <h2>悬浮球</h2>
       <div><span class="slogan">游戏一开，启动器收成一颗球</span></div>
       <p class="desc">启动游戏或最小化后，主窗自动退成一颗史蒂夫小球：单击展开极简面板——H史聊天、下载进度、服务器日志都在球里；双击回到全窗，随手拖到屏幕任何角落。</p>
@@ -582,14 +802,14 @@
   <div class="sec-title rv">更多本领</div>
   <div class="sec-sub rv">亮点之外，基本功同样扎实</div>
   <div class="feat-grid">
-    <div class="feat rv"><div class="ic">🚀</div><h3>离线模式启动</h3><p>输入用户名即玩，无需正版账号。首次启动默认中文，历史用户名自动记住。</p></div>
-    <div class="feat rv"><div class="ic">📦</div><h3>全版本 + 加载器</h3><p>正式版、快照、远古版全量下载，确认页直接勾选 Forge / NeoForge / Fabric，自动匹配版本。</p></div>
-    <div class="feat rv"><div class="ic">🧩</div><h3>内置资源站</h3><p>模组、数据包、资源包、光影、整合包直连 Modrinth，按游戏版本筛选搜索，一键装进游戏。</p></div>
-    <div class="feat rv"><div class="ic">🪶</div><h3>545KB 单文件</h3><p>比主流启动器小一个数量级。双击后自动创建 .minecraft 与配置目录，拷到任何电脑都能用。</p></div>
-    <div class="feat rv"><div class="ic">🫧</div><h3>流动史莱姆</h3><p>从你桌面壁纸取色的色块在窗口底层互相挤压、融合、流动，瓷砖全部磨砂透视。背景/中层/前景三层模糊分管——桌面什么色，启动器就什么色。</p></div>
-    <div class="feat rv"><div class="ic">⚡</div><h3>低配设备优化</h3><p>全渲染管线为核显打磨过：零投影开销、卡片零重建切换、动画全速不掉帧。</p></div>
-    <div class="feat rv"><div class="ic">🕳️</div><h3>Huge 隧道</h3><p>自研内网穿透：TCP 打洞优先直连、打不通自动中转，开服与局域网联机都走它，房间码即联机门票。</p></div>
-    <div class="feat rv"><div class="ic">🛡️</div><h3>崩溃报告</h3><p>启动器与游戏崩溃自动捕捉，生成带解决方案的错误报告，敏感信息打码后可一键导出。</p></div>
+    <div class="feat rv"><div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-play"/></svg></div><h3>离线模式启动</h3><p>输入用户名即玩，无需正版账号。首次启动默认中文，历史用户名自动记住。</p></div>
+    <div class="feat rv"><div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-box"/></svg></div><h3>全版本 + 加载器</h3><p>正式版、快照、远古版全量下载，确认页直接勾选 Forge / NeoForge / Fabric，自动匹配版本。</p></div>
+    <div class="feat rv"><div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-grid"/></svg></div><h3>内置资源站</h3><p>模组、数据包、资源包、光影、整合包直连 Modrinth，按游戏版本筛选搜索，一键装进游戏。</p></div>
+    <div class="feat rv"><div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-file"/></svg></div><h3>单文件 3.4 MB</h3><p>界面、下载器、更新器、Java 探测全在一个 exe 里。不装运行库、不建安装目录、不写注册表，双击后自动创建 .minecraft 与配置目录，拷到任何电脑都能用。</p></div>
+    <div class="feat rv"><div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-bubble"/></svg></div><h3>流动史莱姆</h3><p>从你桌面壁纸取色的色块在窗口底层互相挤压、融合、流动，瓷砖全部磨砂透视。背景/中层/前景三层模糊分管——桌面什么色，启动器就什么色。</p></div>
+    <div class="feat rv"><div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-bolt"/></svg></div><h3>低配设备优化</h3><p>全渲染管线为核显打磨过：零投影开销、卡片零重建切换、动画全速不掉帧。</p></div>
+    <div class="feat rv"><div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-tunnel"/></svg></div><h3>Huge 隧道</h3><p>自研内网穿透：TCP 打洞优先直连、打不通自动中转，开服与局域网联机都走它，房间码即联机门票。</p></div>
+    <div class="feat rv"><div class="ic"><svg class="gi" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>崩溃报告</h3><p>启动器与游戏崩溃自动捕捉，生成带解决方案的错误报告，敏感信息打码后可一键导出。</p></div>
   </div>
 </section>
 
@@ -604,7 +824,7 @@
   <div class="qa rv"><button class="q">支持哪些版本和加载器？<span class="ch">+</span></button>
     <div class="a"><p>正式版、快照、远古版全量支持；下载时的确认页可直接勾选 Forge / NeoForge / Fabric，启动器会自动匹配对应版本并安装。</p></div></div>
   <div class="qa rv"><button class="q">杀毒软件报毒怎么办？<span class="ch">+</span></button>
-    <div class="a"><p>HIL 是 545KB 的单文件绿色程序，不安装、不写注册表、不联网上传任何数据。部分杀软对单文件程序敏感属于误报，添加信任或白名单即可放心使用。</p></div></div>
+    <div class="a"><p>HIL 是一个 3.4 MB 的单文件绿色程序，不安装、不写注册表、不联网上传任何数据。部分杀软对单文件程序敏感属于误报，添加信任或白名单即可放心使用。</p></div></div>
   <div class="qa rv"><button class="q">离线账号能进朋友的局域网世界吗？<span class="ch">+</span></button>
     <div class="a"><p>可以。HIL 启动的游戏会自动注入破墙补丁，朋友「对局域网开放」的世界对离线玩家直接放行，不弹「无效会话」；再配合联机大厅的房间码，不在同一网络也能进。</p></div></div>
   <div class="qa rv"><button class="q">最低配置要求？<span class="ch">+</span></button>
@@ -628,7 +848,7 @@
   <div class="sec-sub rv">不用注册，写完直接发到作者邮箱</div>
   <div class="fb-grid">
     <div class="fb-card rv">
-      <h3>🐛 提交 Bug</h3>
+      <h3><svg class="gi" aria-hidden="true"><use href="#i-bug"/></svg>提交 Bug</h3>
       <p class="tip">崩溃了请先在启动器里导出错误报告，再把报告内容粘贴到下面。</p>
       <form class="fb-form" data-subject="HIL Bug 反馈">
         <input class="hp" type="text" name="botcheck" tabindex="-1" autocomplete="off">
@@ -638,7 +858,7 @@
       </form>
     </div>
     <div class="fb-card rv">
-      <h3>💡 功能建议</h3>
+      <h3><svg class="gi" aria-hidden="true"><use href="#i-bulb"/></svg>功能建议</h3>
       <p class="tip">一句话说清楚想要什么，好想法会直接进开发清单。</p>
       <form class="fb-form" data-subject="HIL 功能建议">
         <input class="hp" type="text" name="botcheck" tabindex="-1" autocomplete="off">
@@ -653,8 +873,8 @@
 <!-- ================= 收尾 ================= -->
 <section id="final">
   <h2 class="rv">现在，轮到你了。</h2>
-  <a class="btn rv" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.8-Release.exe">⬇ 下载 HIL 26.12.8 Release</a>
-  <p class="rv">545KB · Windows · 若浏览器提示「保留此文件」请选择保留</p>
+  <a class="btn rv" href="HugeInsaneLauncher.exe" download="HugeInsaneLauncher-26.12.9-Release.exe"><svg class="gi" aria-hidden="true"><use href="#i-download"/></svg>下载 HIL 26.12.9 Release</a>
+  <p class="rv">3.4 MB · Windows · 若浏览器提示「保留此文件」请选择保留</p>
 </section>
 
 <footer>
@@ -713,10 +933,16 @@
     if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) c = IDS.length - 1;
     setActive(c);
   }
+  /* 顶部胶囊：滚动超过 32px 就把整条导航收成一枚悬浮胶囊 */
+  var bar = document.getElementById("topbar"), capOn = false;
+  function cap(){
+    var on = window.scrollY > 32;
+    if (on !== capOn){ capOn = on; bar.classList.toggle("cap", on); }
+  }
   window.addEventListener("scroll", function(){
-    if (!ticking){ ticking = true; requestAnimationFrame(spy); }
+    if (!ticking){ ticking = true; requestAnimationFrame(function(){ spy(); cap(); }); }
   }, {passive:true});
-  spy();
+  spy(); cap();
 
   /* ---------- 滚动提示 ---------- */
   $("#scrollCue").addEventListener("click", function(){
@@ -876,6 +1102,243 @@
   function flip(){ st.classList.toggle('light'); }
   var auto = setInterval(flip, 3000);
   st.addEventListener('click', function(){ clearInterval(auto); flip(); });
+})();
+</script>
+
+<script>
+/* 星尘圆盘：以光标当前位置为圆心，在圆内随机撒粒子。
+   形态：半径约 190px（随视口收缩）。粒子生成后坐标就钉死在那一点——不公转、不跟着圆心走；
+        每颗一生约 1 秒：一边朝圆外飘 25–75px，一边缩小、淡到没有（离心 + 缩小消失）。
+        生成速率 RATE 颗/秒与寿命解耦，且只在光标移动时补，
+        于是光标一移身后就拖出一串边散边灭的星尘，停下就断供、自己淡干净。
+   点击：整团以 50–120px/s 的慢速向外"呼一口气"，靠阻尼在 1 秒内停住，位移只有 20–45px。
+   层级：canvas 固定在 z-index:-1（内容之下），玻璃卡片的 backdrop-filter 会把粒子糊成光斑。
+   节流：单个 rAF、页面隐藏即停、单帧耗时超 30ms 时抽掉一半粒子。
+   降级：prefers-reduced-motion 或非精确指针（触屏）整体不启用；亮色下转正常合成并剔除白色粒子。 */
+(function(){
+  var rm = window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)");
+  var fine = window.matchMedia && window.matchMedia("(hover:hover) and (pointer:fine)");
+  if ((rm && rm.matches) || (fine && !fine.matches)) return;
+
+  var cv = document.createElement("canvas");
+  cv.id = "stardust";
+  cv.setAttribute("aria-hidden", "true");
+  document.body.insertBefore(cv, document.body.firstChild);
+  var ctx = cv.getContext("2d");
+  if (!ctx) return;
+
+  var DPR = Math.min(2, window.devicePixelRatio || 1), W = 0, H = 0, R = 190;
+  var CAP = 460, RATE = 460, ps = [], i;   /* RATE：每秒补多少颗，跟寿命解耦，拖尾长度≈RATE×寿命 */
+
+  function resize(){
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    cv.style.width = W + "px"; cv.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    R = Math.max(120, Math.min(190, W * 0.42, H * 0.46));
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  /* 三张预渲染柔光贴图，避免每帧新建径向渐变 */
+  var COLORS = [[79,143,223], [142,182,255], [255,255,255]];
+  var S = 128, sprites = COLORS.map(function(c){
+    var o = document.createElement("canvas");
+    o.width = o.height = S;
+    var g = o.getContext("2d");
+    var grd = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    grd.addColorStop(0,    "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.86)");
+    grd.addColorStop(0.20, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.44)");
+    grd.addColorStop(0.52, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.14)");
+    grd.addColorStop(0.80, "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0.04)");
+    grd.addColorStop(1,    "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, S, S);
+    return o;
+  });
+
+  var cx = W / 2, cy = H / 2, tx = cx, ty = cy;
+  var seen = 0, placed = 0, alpha = 0, lastMove = 0, burst = 0, pulv = 1, acc = 0, raf = 0, lastT = 0;
+
+  /* 在 (cx,cy) 为心、R 为半径的圆内取一点，把坐标钉进 p，之后不再跟圆心走。
+     rho 用 0.60 次幂：略偏中心，光标底下那团不会显得空。
+     同时记下"离心方向"（圆心指向自己）和外飘速度：一生都在往圆外飘，边飘边缩小淡掉。 */
+  function seed(p, first){
+    var rho = Math.pow(Math.random(), 0.60) * 0.97;
+    var ang = Math.random() * 6.2832;
+    p.x    = cx + Math.cos(ang) * rho * R;
+    p.y    = cy + Math.sin(ang) * rho * R;
+    p.dx   = Math.cos(ang);
+    p.dy   = Math.sin(ang);
+    p.vr   = 30 + Math.random() * 45;
+    p.vx   = 0;
+    p.vy   = 0;
+    p.soft = rho > 0.76 ? 1 - (rho - 0.76) / 0.24 * 0.8 : 1;   /* 外缘的粒子生下来就淡，尾巴边缘才不成硬边 */
+    p.ttl  = 800 + Math.random() * 200;                        /* 一颗从生到没了大约 1 秒 */
+    p.life = first ? Math.random() * p.ttl : 0;
+    p.size = Math.random() < 0.12 ? 2.0 + Math.random() * 1.9 : 0.8 + Math.random() * 1.4;
+    p.halo = p.size * (5 + Math.random() * 7);
+    p.ci   = (Math.random() * COLORS.length) | 0;
+    p.ph   = Math.random() * 6.2832;
+    return p;
+  }
+  for (i = 0; i < CAP; i++) ps.push(seed({}, true));
+
+  /* 首次知道光标位置：把整团从屏幕中心挪过去 */
+  function place(x, y){
+    cx = x; cy = y;
+    for (i = 0; i < CAP; i++) seed(ps[i], true);
+    placed = 1;
+  }
+
+  /* 池满时回收一颗：优先拿已经过期的槽；没有就抢"最接近死亡"那颗
+     —— 它已经淡到几乎看不见（fade≈0），抢走不突兀。 */
+  function spawn(){
+    var k, q, best = -1, bestR = -1, r;
+    for (k = 0; k < CAP; k++){
+      q = ps[k];
+      if (q.life >= q.ttl){ seed(q, false); return; }
+      r = q.life / q.ttl;
+      if (r > bestR){ bestR = r; best = k; }
+    }
+    if (best >= 0) seed(ps[best], false);
+  }
+
+  function tick(t){
+    var dt = lastT ? Math.min(48, t - lastT) : 16;
+    lastT = t;
+    var sec = dt / 1000, ease = Math.min(1, 0.38 * dt / 16), e2 = Math.min(1, 0.07 * dt / 16);
+
+    cx += (tx - cx) * ease;
+    cy += (ty - cy) * ease;
+
+    var isLight = document.documentElement.classList.contains("light");
+
+    /* 出现即淡入；静止 2 秒后降下来（不消失，也不压正文）：亮色底本来就淡，位置留高一点 */
+    var want = seen ? (t - lastMove > 2000 ? (isLight ? 0.62 : 0.42) : 1) : 0;
+    alpha += (want - alpha) * e2;
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = isLight ? "source-over" : "lighter";
+
+    /* 整团中心柔光：让"圆"有体积，而不是一堆散点；点击瞬间轻轻胀一下再收回 */
+    var pulT = 1 + 0.34 * Math.min(1, burst / 700);
+    pulv += (pulT - pulv) * e2;
+    if (burst > 0) burst -= dt;
+
+    var big = R * 2.6 * pulv;
+    ctx.globalAlpha = (isLight ? 0.20 : 0.21) * alpha;
+    ctx.drawImage(sprites[0], cx - big / 2, cy - big / 2, big, big);
+
+    /* 中间一层浅蓝柔光：玻璃卡片 blur 18px 会把小颗粒糊没，只留这层大光斑透得过来 */
+    var mid = R * 1.5 * pulv;
+    ctx.globalAlpha = (isLight ? 0.26 : 0.16) * alpha;
+    ctx.drawImage(sprites[isLight ? 0 : 1], cx - mid / 2, cy - mid / 2, mid, mid);
+
+    var damp = Math.pow(0.955, dt / 16);   /* 速度每秒掉到约 6%，推出去 1 秒内停住 */
+
+    /* 按固定速率在光标处补粒子（RATE/秒），跟寿命彻底解耦：
+       新的落在圆内，旧的钉在原坐标慢慢淡完 → 移动时自然拉出一条尾巴。
+       只在光标真的在动的时候补（120ms 内有过 pointermove）：
+       一停下就断供，原地那团按自己的寿命淡尽，不会凭空往外冒点。 */
+    if (seen && t - lastMove < 120){
+      acc += RATE * sec;
+      var gen = acc | 0;
+      acc -= gen;
+      if (gen > CAP) gen = CAP;
+      while (gen-- > 0) spawn();
+    } else {
+      acc = 0;
+    }
+
+    for (i = 0; i < CAP; i++){
+      var p = ps[i];
+      if (p.life >= p.ttl) continue;       /* 过期了，等 spawn 回收 */
+
+      p.life += dt;
+      if (p.life >= p.ttl) continue;       /* 刚到期：本帧先不画，等 spawn 回收 */
+
+      /* 一生都在往圆外飘：1 秒内再往外 25–75px，同时被下面的 fade 缩到 0 */
+      p.x += p.dx * p.vr * sec;
+      p.y += p.dy * p.vr * sec;
+
+      /* 点击推开的那一下叠在上面，同样慢慢停住 */
+      if (p.vx || p.vy){
+        p.x += p.vx * sec;
+        p.y += p.vy * sec;
+        p.vx *= damp; p.vy *= damp;
+        if (p.vx > -1 && p.vx < 1) p.vx = 0;
+        if (p.vy > -1 && p.vy < 1) p.vy = 0;
+      }
+
+      if (dt > 30 && (i & 1)) continue;    /* 掉帧时只画一半，别硬撑（寿命照常走） */
+
+      var life = p.life / p.ttl;
+      var fade = Math.pow(Math.sin(Math.PI * life), 0.50);
+      var a  = fade * p.soft * alpha;
+      if (a <= 0.004) continue;
+
+      var tw = 0.72 + 0.28 * Math.sin(p.ph + t * 0.0032);
+      var spr = isLight ? (p.ci === 2 ? 0 : p.ci) : p.ci;   /* 亮色底上不用白色，白底看不见 */
+      var hr = p.halo * (0.85 + 0.3 * fade);
+
+      ctx.globalAlpha = (isLight ? 0.40 : 0.28) * a * tw;
+      ctx.drawImage(sprites[spr], p.x - hr, p.y - hr, hr * 2, hr * 2);
+
+      var cc = COLORS[spr];
+      ctx.globalAlpha = (isLight ? 0.85 : 0.78) * a * tw;
+      ctx.fillStyle = "rgba(" + cc[0] + "," + cc[1] + "," + cc[2] + ",1)";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * fade), 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    if (!seen && alpha < 0.01){ raf = 0; return; }
+    raf = window.requestAnimationFrame(tick);
+  }
+
+  function kick(){
+    if (raf) return;
+    lastT = 0;
+    raf = window.requestAnimationFrame(tick);
+  }
+
+  document.addEventListener("pointermove", function(e){
+    if (!placed) place(e.clientX, e.clientY);
+    tx = e.clientX; ty = e.clientY;
+    seen = 1; lastMove = performance.now();
+    kick();
+  }, { passive: true });
+
+  /* 点击：整团很慢地向外散一口气——初速 50–120px/s，阻尼后总位移 20–45px，不是炸开 */
+  document.addEventListener("pointerdown", function(e){
+    if (!placed) place(e.clientX, e.clientY);
+    tx = e.clientX; ty = e.clientY;
+    seen = 1; lastMove = performance.now();
+    burst = 700;
+    for (i = 0; i < CAP; i++){
+      var p = ps[i];
+      var dx = p.x - cx, dy = p.y - cy;
+      var d = Math.sqrt(dx * dx + dy * dy) || 1;
+      var sp = 50 + Math.random() * 70;
+      p.vx = dx / d * sp + (Math.random() - 0.5) * 26;
+      p.vy = dy / d * sp + (Math.random() - 0.5) * 26;
+    }
+    kick();
+  }, { passive: true });
+
+  /* 光标离开窗口 → 整体淡出 */
+  document.addEventListener("pointerout", function(e){
+    if (!e.relatedTarget) seen = 0;
+  }, { passive: true });
+
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden){
+      if (raf){ window.cancelAnimationFrame(raf); raf = 0; }
+      lastT = 0;
+    } else if (seen) kick();
+  });
 })();
 </script>
 

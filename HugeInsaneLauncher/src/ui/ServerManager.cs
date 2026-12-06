@@ -22,6 +22,8 @@ namespace HugeLauncher.Ui
         static readonly Dictionary<string, ExitInfo> lastExit = new Dictionary<string, ExitInfo>();
 
         static readonly Dictionary<string, RunningServer> running = new Dictionary<string, RunningServer>();
+        // 正在准备（下载核心/写文件）的实例：页面靠它判断"准备中"，不再只依赖一个本地 bool
+        static readonly HashSet<string> preparing = new HashSet<string>();
         static readonly Dictionary<string, List<string>> logBuffers = new Dictionary<string, List<string>>();
         const int LogCap = 500;
 
@@ -29,6 +31,12 @@ namespace HugeLauncher.Ui
         public static event Action<string, string> Output;   // (实例名, 一行日志)
         public static event Action<string> StateChanged;     // (实例名)：启动成功/进程退出/启动失败
         public static event Action<string, int, bool> Exited; // (实例名, 退出码, 用户主动停)：被动通知，不消费 TakeLastExit
+
+        public static bool IsPreparing(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            lock (preparing) return preparing.Contains(name);
+        }
 
         public static bool IsRunning(string name)
         {
@@ -130,6 +138,8 @@ namespace HugeLauncher.Ui
             lock (TaskCenter.Tasks)
                 foreach (var t in TaskCenter.Tasks)
                     if (!t.Finished && t.Name == taskName) { item = t; break; }
+            lock (preparing) preparing.Add(inst.Name);
+            FireState(inst.Name);          // 立刻让页面切到"正在准备"
             var th = new Thread(new ThreadStart(delegate
             {
                 try
@@ -145,6 +155,10 @@ namespace HugeLauncher.Ui
                 {
                     AppendLog(inst.Name, "[HIL] 启动失败: " + ex.Message);
                     if (item != null) TaskCenter.Complete(item, false, ex.Message);
+                }
+                finally
+                {
+                    lock (preparing) preparing.Remove(inst.Name);
                 }
                 FireState(inst.Name);
             }));

@@ -604,9 +604,31 @@ namespace HugeLauncher.Ui.Pages
         }
 
 
+        string CurrentName()
+        {
+            return curInstance != null ? curInstance : curVersion;
+        }
+
+        readonly Dictionary<string, DateTime> prepSince = new Dictionary<string, DateTime>();
+
         void UpdateButton()
         {
-            if (busy) return; // 准备/关闭期间保持禁用文案
+            // 关键：准备状态以 ServerManager 为准（事件可能被错过，本地 busy 不能当唯一真相）
+            string nm = CurrentName() ?? "";
+            bool prep = ServerManager.IsPreparing(nm);
+            if (prep)
+            {
+                DateTime since;
+                if (!prepSince.TryGetValue(nm, out since)) { since = DateTime.Now; prepSince[nm] = since; }
+                double sec = (DateTime.Now - since).TotalSeconds;
+                actionBtn.Text = sec > 180 ? "正在准备…（超过 3 分钟，请看控制台）" : "正在准备…";
+                actionBtn.SetColors(Palette.Btn, Palette.BtnHover, Palette.Dim, Palette.Dim);
+                actionBtn.SetEnabled(false);
+                UpdateStatus();          // 地址/状态照样刷新，不再被早退挡住
+                return;
+            }
+            prepSince.Remove(nm);
+            if (busy) { UpdateStatus(); return; }   // 关闭等短过程：保持文案，但状态照刷
             if (curInstance != null)
             {
                 if (ServerManager.IsRunning(curInstance))
@@ -852,6 +874,7 @@ namespace HugeLauncher.Ui.Pages
             TunnelManager.HostPeer += OnTunnelPeer;
             RefreshVersionList();
             RefreshInstanceList(null);
+            busy = ServerManager.IsPreparing(CurrentName());   // 上次准备中→继续显示准备；否则清掉残留
             UpdateButton();
             // 页面回来时隧道可能已在后台运行：恢复房间码显示
             if (TunnelManager.IsHostActive && TunnelManager.HostRoom != null)
@@ -877,7 +900,7 @@ namespace HugeLauncher.Ui.Pages
         void OnServerState(string name)
         {
             if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action<string>(OnServerState), name); return; }
-            busy = false;
+            busy = ServerManager.IsPreparing(name);   // 以真实状态为准
             // 开服完成后实例列表出现新目录
             if (name == curInstance || name == curVersion) RefreshInstanceList(name);
             UpdateButton();
