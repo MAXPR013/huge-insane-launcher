@@ -82,9 +82,28 @@ namespace HugeLauncher
             Directory.CreateDirectory(StateDir);
             Directory.CreateDirectory(CacheDir);
             Directory.CreateDirectory(LogDir);
-            MigrateState();
-            MigrateLegacyState();
+            MigrateStateOnce();
             EnsureImages();
+        }
+
+        // 一次性迁移的总闸：以前 EnsureDirs 每次被调（启动 + 每次存配置都会调）都重跑一遍迁移，
+        // 结果老位置 update\pending-report.json 被反复搬回来 → 每次开启动器都弹更新报告。
+        // 现在迁移跑完就落一个标记，之后直接跳过；update 这类临时目录也不再搬。
+        static string MigratedFlag
+        {
+            get { return Path.Combine(StateDir, "migrated.v2"); }
+        }
+
+        static void MigrateStateOnce()
+        {
+            try
+            {
+                if (File.Exists(MigratedFlag)) return;
+                MigrateState();
+                MigrateLegacyState();
+                File.WriteAllText(MigratedFlag, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), new UTF8Encoding(false));
+            }
+            catch { }
         }
 
         // 一次性迁移：老版本把日志/缓存/状态写在启动器目录（可能就是 U 盘）。
@@ -103,7 +122,7 @@ namespace HugeLauncher
                     string a = Path.Combine(legacy, f), b = Path.Combine(StateDir, f);
                     if (File.Exists(a) && !File.Exists(b)) { try { File.Copy(a, b, false); } catch { } }
                 }
-                foreach (string d in new string[] { "cache", "update" })
+                foreach (string d in new string[] { "cache" })
                 {
                     string a = Path.Combine(legacy, d), b = Path.Combine(StateDir, d);
                     if (!Directory.Exists(a)) continue;
@@ -118,6 +137,9 @@ namespace HugeLauncher
                     }
                     catch { }
                 }
+                // 老位置 update 里的临时状态（更新报告、接力 bat）不该留也不该搬，直接清掉
+                try { File.Delete(Path.Combine(legacy, "update", "pending-report.json")); } catch { }
+                try { File.Delete(Path.Combine(legacy, "update", "hil_update.bat")); } catch { }
             }
             catch { }
         }
@@ -132,7 +154,7 @@ namespace HugeLauncher
                     string a = Path.Combine(LauncherDir, f), b = Path.Combine(StateDir, f);
                     if (File.Exists(a) && !File.Exists(b)) { try { File.Move(a, b); } catch { } }
                 }
-                string[] dirs = { "cache", "logs", "update" };
+                string[] dirs = { "cache", "logs" };
                 foreach (string d in dirs)
                 {
                     string a = Path.Combine(LauncherDir, d), b = Path.Combine(StateDir, d);

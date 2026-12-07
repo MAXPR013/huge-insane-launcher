@@ -14,6 +14,32 @@ namespace HugeLauncher
             get { return Path.Combine(Paths.StateDir, "update", "pending-report.json"); }
         }
 
+        // 已经展示过的版本号。即使 pending 被别的路径/旧版本重新写出来，同一版本也只弹一次。
+        public static string SeenPath
+        {
+            get { return Path.Combine(Paths.StateDir, "update", "seen.txt"); }
+        }
+
+        static string SeenVersion()
+        {
+            try
+            {
+                if (!File.Exists(SeenPath)) return "";
+                return File.ReadAllText(SeenPath, Encoding.UTF8).Trim();
+            }
+            catch { return ""; }
+        }
+
+        static void MarkSeen(string version)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(SeenPath));
+                File.WriteAllText(SeenPath, version ?? "", new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
         // 更新器调用：把“从哪来、到哪去、改了什么”写下来，供新版本启动后展示
         public static void WritePending(string from, string to, List<string> notes)
         {
@@ -52,7 +78,16 @@ namespace HugeLauncher
                 }
 
                 if (notes.Count == 0) notes.AddRange(ChangeLog.NotesFor(currentVersion));
+
+                // 这个版本已经弹过（pending 又被搬/写回来了）→ 只清理，不再打扰
+                if (string.Equals(SeenVersion(), currentVersion, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { File.Delete(PendingPath); } catch { }
+                    return;
+                }
+
                 try { File.Delete(PendingPath); } catch { }
+                MarkSeen(currentVersion);
 
                 var dlg = new HugeLauncher.Ui.UpdateReportDialog(currentVersion, from, notes);
                 dlg.Owner = owner;
