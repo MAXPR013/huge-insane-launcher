@@ -746,9 +746,19 @@ namespace HugeLauncher
             hostPort = port;
             hostRoom = null;
             hostActive = true;
-            var t = new Thread(HostConnect);
+            var t = new Thread(HostStartup);
             t.IsBackground = true;
             t.Start();
+        }
+
+        // 先生成房间码并起 P2P 房主（不等 WS 中继），再连中继兜底
+        static void HostStartup()
+        {
+            string room = hostRoom ?? GenerateCode();
+            hostRoom = room;
+            try { P2P.StartHost(room, hostPort, RaiseHostStatus); }
+            catch (Exception ex) { HilLog.Write("P2P 房主异常: " + ex.Message); }
+            if (hostActive) HostConnect();
         }
 
         static void HostConnect()
@@ -778,6 +788,13 @@ namespace HugeLauncher
                     try { if (ws != null) ws.Close(); } catch { }
                     if (attempt < 2) Thread.Sleep(2000);
                 }
+            }
+            if (P2P.IsHostOn)
+            {
+                // 中继连不上，但 P2P 房主还在：房间码照样可用（好友需新版启动器）
+                HilLog.Write("Huge隧道 中继不可用，P2P 房主继续运行");
+                if (hostActive) RaiseHostStatus("ROOM:" + hostRoom);
+                return;
             }
             hostActive = false;
             RaiseHostStatus("ERR:连不上隧道服务器，请检查网络");
@@ -1023,6 +1040,7 @@ namespace HugeLauncher
         public static void StopHost()
         {
             hostActive = false;
+            try { P2P.StopHost(); } catch { }
             var ws = hostWs;
             hostWs = null;
             try { if (ws != null) ws.Close(); } catch { }
@@ -1057,9 +1075,42 @@ namespace HugeLauncher
             StopJoin();
             joinCode = code.ToUpperInvariant();
             joinActive = true;
-            var t = new Thread(JoinConnect);
+            var t = new Thread(JoinStartP2P);
             t.IsBackground = true;
             t.Start();
+        }
+
+        // 先试 P2P 直连，拿不到房主再回退旧的中继（WsClient）
+        static void JoinStartP2P()
+        {
+            RaiseJoinStatus("正在连接房间 " + joinCode + " …");
+            int lp = 0;
+            for (int i = 0; i < 20; i++)
+            {
+                try
+                {
+                    var probe = new TcpListener(IPAddress.Any, 25565 + i);
+                    probe.Start(); probe.Stop();
+                    lp = 25565 + i; break;
+                }
+                catch { }
+            }
+            if (lp == 0) { RaiseJoinStatus("ERR:本机 25565-25584 端口全被占用"); joinActive = false; return; }
+            int hostPort;
+            bool ok = P2P.TryJoin(joinCode, lp, RaiseJoinStatus, out hostPort);
+            if (!joinActive) { try { P2P.StopGuest(); } catch { } return; }
+            if (ok)
+            {
+                joinLocalPort = lp;
+                joinLanIp = DetectLanIp();
+                StartLanBeacon(lp);
+                FireJoinReady(true);
+                return;
+            }
+            try { P2P.StopGuest(); } catch { }
+            HilLog.Write("Huge隧道 P2P 未成功，回退中继");
+            RaiseJoinStatus("P2P 没连上，改用中继（延迟较高）…");
+            JoinConnect();
         }
 
         static void JoinConnect()
@@ -1196,7 +1247,7 @@ namespace HugeLauncher
         {
             lock (joinLock)
             {
-                if (joinReadyFired || !joinActive || joinListener == null) return;
+                if (joinReadyFired || !joinActive) return;
                 joinReadyFired = true;
             }
             RaiseJoinStatus("已加入房间 " + joinCode + (direct ? "（直连）" : "（中继）"));
@@ -1349,6 +1400,7 @@ namespace HugeLauncher
         public static void StopJoin()
         {
             joinActive = false;
+            try { P2P.StopGuest(); } catch { }
             lanOn = false;
             var ws = joinWs;
             joinWs = null;
