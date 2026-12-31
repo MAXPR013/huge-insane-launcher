@@ -138,6 +138,7 @@ namespace HugeLauncher
             {
                 string text = "server-port=" + inst.Port + "\n" +
                               "online-mode=false\n" +
+                              "white-list=false\n" +
                               "max-players=" + inst.MaxPlayers + "\n";
                 string m0 = BuildMotd(inst);
                 if (m0 != null) text += "motd=" + m0 + "\n";
@@ -147,6 +148,13 @@ namespace HugeLauncher
             var lines = new List<string>(File.ReadAllLines(props));
             SyncProp(lines, "server-port", inst.Port.ToString());
             SyncProp(lines, "max-players", inst.MaxPlayers.ToString());
+            // 26.3+ 的服务端把 white-list 的默认值改成了 true：HIL 只写了几行基础键时，
+            // 服务端一启动就会补上 white-list=true + 空白名单 → 连服主自己都进不去。
+            // 只在没有这个键时补 false，已有值（玩家自己开过白名单）一律不动。
+            bool hasWhiteList = false;
+            foreach (string line in lines)
+                if (line.TrimStart().StartsWith("white-list=")) { hasWhiteList = true; break; }
+            if (!hasWhiteList) lines.Add("white-list=false");
             string m = BuildMotd(inst);
             if (m != null) SyncProp(lines, "motd", m);
             File.WriteAllLines(props, lines.ToArray(), new UTF8Encoding(false));
